@@ -1,5 +1,5 @@
 /* Spectrum design system — shared homepage, library and article styles */
-:root{color-scheme:dark;--bg:#0a0b0d;--surface:#10131a;--surface-2:#121722;--border:#1d222d;--border-hover:#3a4256;--text:#D9DFEA;--muted:#9AA4B6;--accent:#6EA8FF;--button:#8DB8FF;--rgb:linear-gradient(90deg,#ff3355,#ffb02e,#2dff8f,#3d9bff,#b45cff,#ff3355);--topic-wazuh:#ff6b86;--topic-dfir:#2dff8f;--topic-qradar:#3d9bff;--topic-splunk:#b45cff;--topic-auto:#ffb02e;--font-head:"Space Grotesk",sans-serif;--font-body:"JetBrains Mono",monospace}
+:root{color-scheme:dark;--bg:#0a0b0d;--surface:#10131a;--surface-2:#121722;--border:#1d222d;--border-hover:#3a4256;--text:#D9DFEA;--muted:#9AA4B6;--accent:#6EA8FF;--button:#8DB8FF;--rgb:linear-gradient(90deg,#ff3355,#ffb02e,#2dff8f,#3d9bff,#b45cff,#ff3355);--topic-wazuh:#b45cff;--topic-dfir:#2dff8f;--topic-qradar:#3d9bff;--topic-splunk:#2dff8f;--topic-auto:#ffb02e;--font-head:"Space Grotesk",sans-serif;--font-body:"JetBrains Mono",monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:100px;background:var(--bg)}
 body{margin:0;min-width:320px;background:var(--bg);color:var(--text);font:15px/1.75 var(--font-body);overflow-x:hidden}
