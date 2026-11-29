@@ -72,6 +72,11 @@
   <div class="sp-sr" id="sp-sr" aria-live="polite"></div>
 
 <style>
+/* Match the role badge: 21px identity label plus its 24px gap. */
+@media(min-width:901px){
+  #about.hero-grid{align-items:start}
+  #about #sp-siem{margin-top:45px}
+}
 .sp-wrap{--hi:#ff3a5c;--md:#ffb02e;--lo:#3d9bff;max-width:560px;margin:0 auto;font-family:'JetBrains Mono',ui-monospace,monospace;color:#D9DFEA;position:relative}
 .sp-wrap *{box-sizing:border-box}
 .sp-cap,.sp-phases{text-align:center;font-size:12px;letter-spacing:.2em;color:#6f7a8c}
