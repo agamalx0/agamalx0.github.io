@@ -266,6 +266,7 @@
     footer.className = 'site-container site-footer';
     footer.innerHTML = footerMarkup;
     footer.insertBefore(visitCounter, footer.querySelector('a'));
+    footer.insertAdjacentHTML('beforeend', "<small class=\"footer-credit\">Analytics powered by <a href=\"https://www.goatcounter.com/\" target=\"_blank\" rel=\"noopener noreferrer\">GoatCounter</a></small>");
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
