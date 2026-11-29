@@ -13,9 +13,15 @@ const notes = JSON.parse(await read('notes.json'));
 if(new Set(notes.map(n=>n.url)).size !== notes.length) throw Error('Duplicate note URLs');
 for(const n of notes){
   if(!/^\/articles\/[a-z0-9-]+\.html$/.test(n.url) || !/^\d{4}-\d{2}-\d{2}$/.test(n.dateISO)) throw Error('Invalid note URL/date: '+n.title);
-  await read(n.url.slice(1));
+  const article = await read(n.url.slice(1));
+  const modified = article.match(/<meta property="article:modified_time" content="(\d{4}-\d{2}-\d{2})"/)?.[1];
+  if(modified && modified > n.dateISO){
+    n.dateISO = modified;
+    n.date = new Date(modified+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+  }
 }
-const cards = notes.map(n=>'<a class="card note-card" href="'+esc(n.url)+'" data-topic="'+esc(n.topicKey)+'" aria-label="Open technical note: '+esc(n.title)+'"><span class="note-topic topic-'+esc(n.topicKey)+'">'+esc(n.topic)+'</span><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary)+'</p><div class="note-meta"><time datetime="'+esc(n.dateISO)+'">'+esc(n.date)+'</time><span>'+esc(n.readingTime)+'</span></div></a>').join('\n');
+notes.sort((a,b)=>b.dateISO.localeCompare(a.dateISO));
+const cards = notes.map(n=>'<a class="card note-card" href="'+esc(n.url)+'" data-topic="'+esc(n.topicKey)+'" aria-label="Open technical note: '+esc(n.title)+'"><span class="note-topic topic-'+esc(n.topicKey)+'">'+esc(n.topic)+'</span><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary)+'</p><div class="note-meta"><time datetime="'+esc(n.dateISO)+'" title="Last updated">'+esc(n.date)+'</time><span>'+esc(n.readingTime)+'</span></div></a>').join('\n');
 for(const [p,id] of [['index.html','notes-grid'],['articles.html','library-grid']]){
   let html = await read(p);
   const start = new RegExp('(<div id="'+id+'"[^>]*>)[\\s\\S]*?(?=\\n</section>|\\n</main>)');
