@@ -25,15 +25,15 @@
 <meta property="og:title" content="DFIR-IRIS v3: Active Directory LDAPS + Wazuh Integration | Ashraf Gamal">
 <meta property="og:description" content="End-to-end DFIR-IRIS v3.0.0-beta.1 lab deployment with Docker, Active Directory LDAPS authentication, and an enhanced Wazuh SIEM integration that formats alert context and typed IOCs.">
 <meta property="og:url" content="https://agamalx0.github.io/articles/dfir-iris-v3-wazuh-ad-ldaps-integration.html">
-<meta property="og:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
-<meta property="og:image:alt" content="Ashraf Gamal">
+<meta property="og:image" content="https://agamalx0.github.io/assets/images/dfir-iris-v3-cover.png">
+<meta property="og:image:alt" content="DFIR-IRIS v3, Active Directory LDAPS &amp; Wazuh Integration">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="DFIR-IRIS v3: Active Directory LDAPS + Wazuh Integration | Ashraf Gamal">
 <meta name="twitter:description" content="End-to-end DFIR-IRIS v3.0.0-beta.1 lab deployment with Docker, Active Directory LDAPS authentication, and an enhanced Wazuh SIEM integration that formats alert context and typed IOCs.">
-<meta name="twitter:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
-<meta name="twitter:image:alt" content="Ashraf Gamal">
+<meta name="twitter:image" content="https://agamalx0.github.io/assets/images/dfir-iris-v3-cover.png">
+<meta name="twitter:image:alt" content="DFIR-IRIS v3, Active Directory LDAPS &amp; Wazuh Integration">
 <meta property="article:modified_time" content="2026-10-27">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"DFIR-IRIS v3, Active Directory LDAPS & Wazuh Integration","description":"End-to-end DFIR-IRIS v3.0.0-beta.1 lab deployment with Docker, Active Directory LDAPS authentication, and an enhanced Wazuh SIEM integration that formats alert context and typed IOCs.","dateModified":"2026-10-27","author":{"@type":"Person","name":"Ashraf Gamal","url":"https://agamalx0.github.io/"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://agamalx0.github.io/articles/dfir-iris-v3-wazuh-ad-ldaps-integration.html"},"image":"https://agamalx0.github.io/ashraf-avatar.jpg","inLanguage":"en"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"DFIR-IRIS v3, Active Directory LDAPS & Wazuh Integration","description":"End-to-end DFIR-IRIS v3.0.0-beta.1 lab deployment with Docker, Active Directory LDAPS authentication, and an enhanced Wazuh SIEM integration that formats alert context and typed IOCs.","dateModified":"2026-10-27","author":{"@type":"Person","name":"Ashraf Gamal","url":"https://agamalx0.github.io/"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://agamalx0.github.io/articles/dfir-iris-v3-wazuh-ad-ldaps-integration.html"},"image":"https://agamalx0.github.io/assets/images/dfir-iris-v3-cover.png","inLanguage":"en"}</script>
 <!-- END GENERATED METADATA -->
 </head>
 
@@ -187,16 +187,20 @@ LDAP_ATTRIBUTE_IDENTIFIER=sAMAccountName
 IRIS_AUTHENTICATION_CREATE_USER_IF_NOT_EXIST=False</code></pre>
 <p>With this example, a user whose account/CN is <code>analyst1</code> would typically produce a bind DN such as <code>CN=analyst1,CN=Users,DC=corp,DC=example,DC=com</code>. If the user lives under an OU, has a different CN from <code>sAMAccountName</code>, or you use UPN-style logons, change the prefix/suffix strategy to match the real directory. Do not assume one DN pattern fits every AD deployment.</p>
 
+<!-- TODO: restore when the screenshot is committed to /assets/images/dfir-iris-ldaps/
 <figure class="article-figure">
   <img src="/assets/images/dfir-iris-ldaps/01-ad-user-validation.webp" alt="Sanitized Active Directory account lookup showing the account name, user principal name, enabled state, and distinguished name fields." loading="lazy" width="895" height="90">
   <figcaption><strong>Figure 1 — Verify the directory identity.</strong> Example Active Directory lookup fields used to confirm the user identifier, account state, and DN format. Values are generalized for publication.</figcaption>
 </figure>
+-->
 
 
+<!-- TODO: restore when the screenshot is committed to /assets/images/dfir-iris-ldaps/
 <figure class="article-figure">
   <img src="/assets/images/dfir-iris-ldaps/02-ad-group-membership.webp" alt="PowerShell example listing Active Directory group membership for a test account, with directory distinguished names redacted." loading="lazy" width="897" height="124">
   <figcaption><strong>Figure 2 — Check AD group membership.</strong> A directory membership query can validate the direct <code>memberOf</code> values that an optional custom mapping may read. Keep internal distinguished names and identity details out of public screenshots.</figcaption>
 </figure>
+-->
 
 <p>The upstream v3 beta authentication page also documents the alternative <code>DOMAIN\username</code> pattern for Active Directory with an empty suffix. Choose one pattern that matches the actual behavior of your tagged build and directory; do not combine incompatible patterns.</p>
 <div class="callout"><strong>CA-only LDAPS versus client-certificate authentication</strong><p style="margin:6px 0 0">For normal LDAPS server authentication, IRIS needs to trust the CA that issued the domain controller certificate. A client certificate and private key are a different configuration and should be set only if your directory specifically requires mutual TLS. Keep <code>LDAP_VALIDATE_CERTIFICATE=True</code>.</p></div>

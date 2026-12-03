@@ -5,6 +5,7 @@
     "topicKey": "automation",
     "summary": "Build a repeatable daily SIEM healthcheck that collects host data, generates an HTML report, converts it to PDF, and emails the result.",
     "url": "/articles/wazuh-daily-healthcheck-n8n-email-report.html",
+    "image": "/assets/images/articles/wazuh-daily-healthcheck/Dialy Wazuh Healthcheck.png",
     "date": "22 November 2026",
     "dateISO": "2026-11-22",
     "readingTime": "8 min read"
@@ -85,6 +86,7 @@
     "topicKey": "wazuh",
     "summary": "Scan the full Windows Sigma rules tree and organize discovered logsource categories and services into modular Wazuh XML outputs, excluding only process_creation and file_event, with persistent Rule IDs and staged validation.",
     "url": "/articles/wazuh-sigma-xml-rule-conversion.html",
+    "image": "/assets/images/Sigma to Wazuh XML Pipeline.png",
     "date": "3 November 2026",
     "dateISO": "2026-11-03",
     "readingTime": "9 min read"
@@ -95,6 +97,7 @@
     "topicKey": "dfir-iris",
     "summary": "One end-to-end guide to deploy IRIS v3, authenticate through AD/LDAPS, and ingest Wazuh alerts with readable event context and typed IOC candidates.",
     "url": "/articles/dfir-iris-v3-wazuh-ad-ldaps-integration.html",
+    "image": "/assets/images/dfir-iris-v3-cover.png",
     "date": "27 October 2026",
     "dateISO": "2026-10-27",
     "readingTime": "20 min read"
@@ -155,6 +158,7 @@
     "topicKey": "wazuh",
     "summary": "Logical customer isolation through Active Directory, LDAPS, indexer roles, document-level security, and dashboard tenants.",
     "url": "/articles/wazuh-mssp-multi-tenant-architecture.html",
+    "image": "/assets/images/wazuh-mssp/01-wazuh-mssp-architecture-overview.png.png",
     "date": "16 October 2026",
     "dateISO": "2026-10-16",
     "readingTime": "12–15 min read"
@@ -165,6 +169,7 @@
     "topicKey": "wazuh",
     "summary": "Prepare a single-host deployment, validate central services, and troubleshoot an incomplete installation safely.",
     "url": "/articles/wazuh-all-in-one-installation.html",
+    "image": "/assets/images/WAZUH SIEM — ALL-IN-ONE INSTALLATION & VALIDATION.png",
     "date": "12 October 2026",
     "dateISO": "2026-10-12",
     "readingTime": "7 min read"
@@ -195,6 +200,7 @@
     "topicKey": "malware-analysis",
     "summary": "Document a legacy Cuckoo 2.0.7 lab using vSphere-managed Windows guests, PCAP troubleshooting, external YARA rules, and validated detection evidence.",
     "url": "/articles/cuckoo-sandbox-vsphere-yara.html",
+    "image": "/assets/images/cuckoo/Cuckoo Sandbox vSphere Architecture.png",
     "date": "12 October 2026",
     "dateISO": "2026-10-12",
     "readingTime": "8 min read"
@@ -315,6 +321,7 @@
     "topicKey": "qradar-siem",
     "summary": "Understand QRadar's role in security operations, how it processes security telemetry, and how analysts use it for investigation.",
     "url": "/articles/what-is-qradar-siem.html",
+    "image": "/assets/images/01-qradar-siem-overview.png.png",
     "date": "1 October 2026",
     "dateISO": "2026-10-01",
     "readingTime": "5 min read"

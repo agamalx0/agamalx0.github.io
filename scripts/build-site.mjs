@@ -42,8 +42,11 @@ for(const p of [...pages,'templates/article-template.html']){
   html = html.replace(/<!-- BEGIN GENERATED METADATA -->[\s\S]*?<!-- END GENERATED METADATA -->\s*/g,'');
   const title = decode(html.match(/<title>(.*?)<\/title>/s)?.[1] || 'Ashraf Gamal');
   const description = decode(html.match(/<meta name="description" content="([^"]*)"/)?.[1] || 'SOC engineering and technical notes by Ashraf Gamal.');
-  const url = origin+(p==='index.html'?'/':'/'+p), image = origin+'/ashraf-avatar.jpg';
+  const url = origin+(p==='index.html'?'/':'/'+p);
   const note = notes.find(n=>n.url==='/'+p);
+  // Optional per-article social preview: set "image" (a site path like /assets/images/x.png) in notes.json.
+  const image = origin+(note?.image ? encodeURI(note.image) : '/ashraf-avatar.jpg');
+  const imageAlt = note?.image ? note.title : 'Ashraf Gamal';
   const meta = [
     '<!-- BEGIN GENERATED METADATA -->',
     '<link rel="icon" type="image/svg+xml" href="/favicon.svg">',
@@ -54,12 +57,12 @@ for(const p of [...pages,'templates/article-template.html']){
     '<meta property="og:description" content="'+esc(description)+'">',
     '<meta property="og:url" content="'+esc(url)+'">',
     '<meta property="og:image" content="'+image+'">',
-    '<meta property="og:image:alt" content="Ashraf Gamal">',
+    '<meta property="og:image:alt" content="'+esc(imageAlt)+'">',
     '<meta name="twitter:card" content="summary">',
     '<meta name="twitter:title" content="'+esc(title)+'">',
     '<meta name="twitter:description" content="'+esc(description)+'">',
     '<meta name="twitter:image" content="'+image+'">',
-    '<meta name="twitter:image:alt" content="Ashraf Gamal">'
+    '<meta name="twitter:image:alt" content="'+esc(imageAlt)+'">'
   ];
   if(note){
     meta.push('<meta property="article:modified_time" content="'+note.dateISO+'">');

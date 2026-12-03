@@ -58,18 +58,33 @@ Browse the complete portfolio by topic. Every HTML article in the repository is 
 | [Wazuh Distributed Architecture](https://agamalx0.github.io/articles/wazuh-distributed-architecture.html) | Multi-node roles, networking, certificates, and load balancing. |
 | [Wazuh MSSP Multi-Tenant Architecture](https://agamalx0.github.io/articles/wazuh-mssp-multi-tenant-architecture.html) | Tenant access design, identity integration, RBAC, and data-level controls. |
 | [Wazuh SIEM with DFIR-IRIS](https://agamalx0.github.io/articles/wazuh-dfir-iris-integration.html) | Alert integration, case-management workflow, IOC mapping, and API validation. |
+| [Deploying Wazuh Agents on Windows Endpoints](https://agamalx0.github.io/articles/connecting-windows-endpoint-to-wazuh.html) | Agent enrollment, manager connectivity, EventChannel collection, and event-delivery checks. |
+| [Deploying Wazuh Agents on Linux Endpoints](https://agamalx0.github.io/articles/deploying-wazuh-agents-on-linux-endpoints.html) | APT/DNF deployment, version pinning, enrollment validation, and log tracing. |
+| [Fortinet FortiGate Integration with Wazuh](https://agamalx0.github.io/articles/fortinet-fortigate-integration-with-wazuh.html) | Direct syslog or Linux collector, native decoding, rule tuning, and alert validation. |
+| [Automated SigmaHQ to Wazuh XML Rule Conversion](https://agamalx0.github.io/articles/wazuh-sigma-xml-rule-conversion.html) | Converting the Windows Sigma tree into modular Wazuh XML with persistent rule IDs. |
+
+### DFIR-IRIS
+
+| Article | Coverage |
+|---|---|
+| [DFIR-IRIS v3, Active Directory LDAPS & Wazuh Integration](https://agamalx0.github.io/articles/dfir-iris-v3-wazuh-ad-ldaps-integration.html) | IRIS v3 deployment, AD/LDAPS authentication, and Wazuh alert ingestion with typed IOCs. |
 
 ### Splunk Enterprise
 
 | Article | Coverage |
 |---|---|
 | [Install Splunk Enterprise on Ubuntu 24.04 LTS](https://agamalx0.github.io/articles/splunk-enterprise-installation-ubuntu-24-04.html) | Single-server lab installation, systemd startup, validation, and license path. |
+| [Deploying Splunk Universal Forwarder on Windows Endpoints](https://agamalx0.github.io/articles/splunk-windows-endpoints-ad-sysmon.html) | Windows Event Logs and Sysmon from a workstation and domain controller. |
+| [Deploying Splunk Universal Forwarder on Linux Endpoints](https://agamalx0.github.io/articles/splunk-kali-linux-onboarding.html) | Kali system and auth logs, missing syslog files, and collection validation. |
+| [Onboarding FortiGate Syslog into Splunk](https://agamalx0.github.io/articles/splunk-fortigate-syslog-onboarding.html) | UDP 5514 intake, source typing, field extraction, and asset enrichment. |
+| [Splunk Knowledge Objects & Data Normalization](https://agamalx0.github.io/articles/splunk-knowledge-objects-data-normalization.html) | CIM field aliases, asset lookups, search macros, and event types. |
 
 ### Workflow automation and n8n
 
 | Article | Coverage |
 |---|---|
-| [Automated Wazuh Daily Healthcheck with n8n](https://agamalx0.github.io/articles/wazuh-daily-healthcheck-n8n-email-report.html) | Daily SSH-based checks, report screenshots, HTML-to-PDF generation, Gotenberg conversion, and email delivery. |\n| [Installing n8n for Local Workflow Automation](https://agamalx0.github.io/articles/n8n-installation-local-automation.html) | Self-hosted n8n setup, configuration persistence, and local access. |
+| [Automated Wazuh Daily Healthcheck with n8n](https://agamalx0.github.io/articles/wazuh-daily-healthcheck-n8n-email-report.html) | Daily SSH-based checks, report screenshots, HTML-to-PDF generation, Gotenberg conversion, and email delivery. |
+| [Installing n8n for Local Workflow Automation](https://agamalx0.github.io/articles/n8n-installation-local-automation.html) | Self-hosted n8n setup, configuration persistence, and local access. |
 | [Testing n8n Webhooks Locally with curl](https://agamalx0.github.io/articles/testing-n8n-webhooks-locally-curl.html) | Test and production URLs, incoming JSON, and webhook troubleshooting. |
 
 ### Malware analysis and sandboxing
