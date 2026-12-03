@@ -121,7 +121,6 @@ The site is built primarily with HTML, CSS, and JavaScript and is published thro
 - **LinkedIn:** https://www.linkedin.com/in/1elrawy/
 - **GitHub:** https://github.com/agamalx0
 - **Email:** as.ga2019@gmail.com
-- **WhatsApp:** https://wa.me/966598243358
 
 ---
 
