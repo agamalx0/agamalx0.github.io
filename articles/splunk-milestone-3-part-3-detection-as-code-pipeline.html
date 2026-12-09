@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="description" content="Build a CI/CD pipeline for Splunk detections: Sigma lint, Splunk parser checks and regression tests on every change, and a secure automated deploy with backup, rollback and verification.">
+<meta name="keywords" content="Splunk, detection as code, CI/CD, GitHub Actions, self-hosted runner, Sigma, regression testing, detection engineering, least privilege, SIEM engineering">
+<title>Splunk Detection Engineering, Part 3: A Detection-as-Code Pipeline | Ashraf Gamal</title>
+<link rel="canonical" href="https://agamalx0.github.io/articles/splunk-milestone-3-part-3-detection-as-code-pipeline.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css?v=fc46dc0d7beb">
+<script defer src="/assets/js/article.v4.js?v=3e03f7c8881e"></script>
+<script defer src="/assets/js/site-visits.v4.js?v=20261101"></script>
+<!-- BEGIN GENERATED METADATA -->
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ashraf Gamal | SOC Engineering">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Splunk Detection Engineering, Part 3: A Detection-as-Code Pipeline | Ashraf Gamal">
+<meta property="og:description" content="Build a CI/CD pipeline for Splunk detections: Sigma lint, Splunk parser checks and regression tests on every change, and a secure automated deploy with backup, rollback and verification.">
+<meta property="og:url" content="https://agamalx0.github.io/articles/splunk-milestone-3-part-3-detection-as-code-pipeline.html">
+<meta property="og:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta property="og:image:alt" content="Ashraf Gamal">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Splunk Detection Engineering, Part 3: A Detection-as-Code Pipeline | Ashraf Gamal">
+<meta name="twitter:description" content="Build a CI/CD pipeline for Splunk detections: Sigma lint, Splunk parser checks and regression tests on every change, and a secure automated deploy with backup, rollback and verification.">
+<meta name="twitter:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta name="twitter:image:alt" content="Ashraf Gamal">
+<meta property="article:modified_time" content="2026-12-09">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Splunk Detection Engineering, Part 3: A Detection-as-Code Pipeline","description":"Build a CI/CD pipeline for Splunk detections: Sigma lint, Splunk parser checks and regression tests on every change, and a secure automated deploy with backup, rollback and verification.","dateModified":"2026-12-09","author":{"@type":"Person","name":"Ashraf Gamal","url":"https://agamalx0.github.io/"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://agamalx0.github.io/articles/splunk-milestone-3-part-3-detection-as-code-pipeline.html"},"image":"https://agamalx0.github.io/ashraf-avatar.jpg","inLanguage":"en"}</script>
+<!-- END GENERATED METADATA -->
+</head>
+<body class="article-page">
+<header class="topbar"><nav class="nav wrap"><a class="brand" href="/">AG <span class="gradient">/ Notes</span></a><a class="back" href="/articles.html">← Back to all technical notes</a></nav></header>
+<header class="hero wrap">
+<h1>Splunk Detection Engineering, Part 3: <span class="gradient">A Detection-as-Code Pipeline</span></h1>
+<p class="lede">Check every detection change against the real Splunk instance, deploy approved changes automatically with one root-owned script, and fire the same detection three ways with one attack.</p>
+<div class="meta"><span>By Ashraf Gamal</span><span data-article-date>Updated 9 December 2026</span><span class="pill">Splunk · Detection Engineering</span><span data-reading-time>Approx. 13 min read</span></div>
+</header>
+<div class="wrap layout">
+<aside class="toc"><strong>In this guide</strong>
+<a href="#architecture">1. Pipeline architecture</a>
+<a href="#account">2. A least-privilege service account</a>
+<a href="#runner">3. A self-hosted runner</a>
+<a href="#checks">4. The four checks</a>
+<a href="#deploy">5. Deployment with one root permission</a>
+<a href="#failures">6. What broke, and what it taught</a>
+<a href="#green">7. The first green deploy</a>
+<a href="#demo">8. One detection, three delivery methods</a>
+<a href="#limits">9. Limitations and next steps</a>
+</aside>
+<article class="content">
+<div class="callout"><strong>Milestone 3 · Part 3 of 3</strong><p><a href="/articles/splunk-milestone-3-part-1-manual-detection.html">Part 1</a> built a detection by hand. <a href="/articles/splunk-milestone-3-part-2-detections-as-app.html">Part 2</a> packaged ten detections as a versioned Splunk app. This part closes the loop: every proposed change is checked automatically against the real Splunk instance, and an approved change deploys itself, with a backup, a configuration check, rollback on failure and post-deploy verification. It ends with the same detection delivered all three ways and fired by one attack.</p></div>
+
+<h2 id="architecture">1. Pipeline architecture</h2>
+<pre class="code"><code>Change proposed ─▶ CI   (self-hosted runner on the Splunk server)
+                    1. Sigma lint          sigma check on the Sigma rules
+                    2. Build + validate    the same builder as Part 2
+                    3. SPL parse check     every search sent to Splunk's parser API
+                    4. Regression tests    every detection run over a known attack window
+Change approved ──▶ CD
+                    build → re-check → install (root-owned script) → restart → verify</code></pre>
+<p>The source of truth is the detection repository: one <code>.spl</code> file per detection, <code>detections.csv</code> for alert settings, a <code>VERSION</code> file and a <code>tests/regression.csv</code> file. The app itself is <strong>generated</strong> on every run and never stored, so what is deployed can only be what was reviewed.</p>
+<div class="table-wrap"><table><thead><tr><th>Design decision</th><th>Reason</th></tr></thead><tbody>
+<tr><td>Self-hosted runner on the Splunk server</td><td>The checks must talk to the real Splunk instance, which sits on a private lab network. Hosted CI runners cannot reach it.</td></tr>
+<tr><td>Read-only Splunk service account for CI</td><td>Checks only need to parse and search, never to change Splunk.</td></tr>
+<tr><td>One root permission, for one root-owned script</td><td>Deployment needs root; the runner must not.</td></tr>
+<tr><td>Tests against recorded real attacks</td><td>A detection that parses can still miss the attack it was written for.</td></tr>
+</tbody></table></div>
+
+<h2 id="account">2. A least-privilege service account</h2>
+<p>The pipeline authenticates to Splunk as a dedicated account with a dedicated role:</p>
+<div class="table-wrap"><table><thead><tr><th>Object</th><th>Configuration</th></tr></thead><tbody>
+<tr><td>Role <code>ci_detections</code></td><td>Inherits <code>user</code>; adds <code>rest_properties_get</code>; searchable indexes <code>linux</code>, <code>web</code>, <code>wineventlog</code>, <code>network</code>, <code>_internal</code></td></tr>
+<tr><td>User <code>svc_ci</code></td><td>Only the <code>ci_detections</code> role</td></tr>
+<tr><td>Token</td><td>Audience <code>ci-pipeline</code>, expires after 90 days, stored only as a CI secret</td></tr>
+</tbody></table></div>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w3-01-ci-role.png" alt="Splunk Edit Role ci_detections capabilities tab showing capabilities inherited from the user role." loading="lazy"><figcaption>The CI role: ordinary search capabilities, nothing administrative.</figcaption></figure>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w3-02-ci-token.png" alt="Splunk New Token dialog for user svc_ci with audience ci-pipeline and relative expiration +90d." loading="lazy"><figcaption>A scoped, expiring token for the pipeline.</figcaption></figure>
+<p>The token was tested against Splunk's search parser before anything else was built. The endpoint only accepts <strong>POST</strong>; a GET returns <em>"The method is not allowed"</em>, which is easy to mistake for an authentication failure:</p>
+<pre class="code"><code>curl -sk -H "Authorization: Bearer $TOKEN" \
+  https://localhost:8089/services/search/parser \
+  --data-urlencode "q=search index=web | head 1" \
+  -d output_mode=json</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w3-03-token-test.png" alt="curl response from the Splunk search parser showing remoteSearch and normalizedSearch for index=web." loading="lazy"><figcaption>Authenticated as <code>svc_ci</code>, Splunk parses the search and returns its internal form without running it.</figcaption></figure>
+
+<h2 id="runner">3. A self-hosted runner on the Splunk server</h2>
+<p>The CI runner (GitHub Actions in this lab) is installed on the Splunk server under its own unprivileged account, <code>ghrunner</code>, with the label <code>splunk-lab</code>, and runs as a systemd service. It only makes <strong>outbound</strong> connections to collect jobs; no inbound port is opened on the Splunk server.</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w3-04-runner-service.png" alt="systemctl status of the GitHub Actions runner service: active running, enabled, connected to GitHub and listening for jobs." loading="lazy"><figcaption>The runner service: enabled at boot, connected, listening for jobs.</figcaption></figure>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w3-05-runner-online.png" alt="Runner list showing splunkes with labels self-hosted, Linux, X64 and splunk-lab in Idle state." loading="lazy"><figcaption>The runner registered with the <code>splunk-lab</code> label.</figcaption></figure>
+<p><strong>A self-hosted runner executes the repository's code on your server.</strong> That is acceptable only with controls: the detection repository is private, and the CI job refuses to run for pull requests coming from forks.</p>
+
+<h2 id="checks">4. The four checks</h2>
+<p>The CI job runs on every pull request:</p>
+<pre class="code"><code>jobs:
+  validate:
+    # Never run code from forks on the self-hosted runner.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, splunk-lab]
+    env:
+      SPLUNK_URL: ${{ secrets.SPLUNK_URL }}
+      SPLUNK_TOKEN: ${{ secrets.SPLUNK_TOKEN }}
+    steps:
+      # checkout + Python tooling omitted
+      - name: 1. Sigma lint
+        run: sigma check detections/sigma
+      - name: 2. Build and validate the app
+        run: python3 build_app.py --version "$(cat VERSION)"
+      - name: 3. SPL parse check (Splunk parser API)
+        run: python3 scripts/validate_spl.py
+      - name: 4. Regression tests (known attack windows)
+        run: python3 scripts/run_tests.py</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Check</th><th>What it catches</th></tr></thead><tbody>
+<tr><td>1. Sigma lint</td><td>Invalid Sigma rules and outdated ATT&amp;CK tags in the vendor-neutral copies of the detections</td></tr>
+<tr><td>2. Build + validate</td><td>Naming, duplicates, severity, cron, missing files, missing filter macro, lines that would break <code>.conf</code> syntax</td></tr>
+<tr><td>3. SPL parse check</td><td>Unknown commands, unexpanded macros, broken subsearches, lookups the account cannot read; Splunk itself is the judge</td></tr>
+<tr><td>4. Regression tests</td><td>A detection that parses but no longer finds the attack it was written for</td></tr>
+</tbody></table></div>
+<p><strong>Testing a brand-new detection before it exists in Splunk.</strong> Each search ends with its own filter macro, which does not exist yet for a new rule. Before parsing and testing, the scripts substitute that macro with its shipped definition, <code>search *</code>, so a new detection can be checked in its first pull request.</p>
+<p><strong>Regression tests use real recorded attacks.</strong> Each row in <code>tests/regression.csv</code> names a detection, a time window that contains an attack simulated and validated earlier in this milestone, and the minimum number of results expected there. Detections whose attacks have not been simulated yet are marked <code>pending</code> and reported as such, not faked:</p>
+<pre class="code"><code>name,status,earliest,latest,expect_min,note
+AG - Web Application Attack Patterns,active,1796554200,1796554800,1,SQLi 1' OR '1'='1 against DVWA
+AG - Web Server Executing Commands (Pipeline),active,1796554200,1796554800,1,DVWA command injection: id and whoami
+AG - Web Shell File Created,active,1796554800,1796555100,1,test.php written to hackable/uploads by apache2
+AG - Encoded PowerShell Execution,pending,,,1,not simulated yet</code></pre>
+<p>Output of the checks on the release that shipped the demo rule:</p>
+<pre class="code"><code>[PASS] AG - Encoded PowerShell Execution
+[PASS] AG - Password Spraying
+...
+[PASS] AG - Uploaded Script Accessed
+[PASS] AG - Web Application Attack Patterns: 1 result(s), expected &gt;= 1
+[PASS] AG - Web Server Executing Commands (Pipeline): 1 result(s), expected &gt;= 1
+[PASS] AG - Web Shell File Created: 1 result(s), expected &gt;= 1
+[PEND] AG - Encoded PowerShell Execution: not simulated yet
+...
+3 passed, 0 failed, 7 pending</code></pre>
+
+<h2 id="deploy">5. Deployment with exactly one root permission</h2>
+<p>Installing an app and restarting Splunk needs root. The runner gets exactly one <code>sudo</code> rule, for exactly one script:</p>
+<pre class="code"><code>sudo install -o root -g root -m 0755 deploy-ag-app.sh /usr/local/sbin/deploy-ag-app.sh
+echo 'ghrunner ALL=(root) NOPASSWD: /usr/local/sbin/deploy-ag-app.sh' | sudo tee /etc/sudoers.d/ghrunner-deploy
+sudo chmod 0440 /etc/sudoers.d/ghrunner-deploy &amp;&amp; sudo visudo -c</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w3-06-sudo-rule.png" alt="Terminal showing the deploy script installed as root, the sudoers rule validated by visudo, and sudo -l listing only /usr/local/sbin/deploy-ag-app.sh for ghrunner." loading="lazy"><figcaption><code>ghrunner</code> may run one command as root, and nothing else.</figcaption></figure>
+<p><strong>The script is copied out of the repository on purpose.</strong> If the runner executed the script from the repository, anyone able to change the repository could run code as root on the Splunk server. The root-owned copy changes only when an administrator reinstalls it.</p>
+<div class="table-wrap"><table><thead><tr><th>Deploy step</th><th>Protection</th></tr></thead><tbody>
+<tr><td>Path check</td><td>Accepts only a package from the runner's work folder with the expected name pattern</td></tr>
+<tr><td>Checksum</td><td>The package must match the <code>.sha256</code> produced by the build</td></tr>
+<tr><td>Archive inspection</td><td>Rejects absolute paths, <code>..</code>, links, device files and any <code>local/</code> content</td></tr>
+<tr><td>Backup</td><td>The current app is copied to <code>/var/backups/AG_detections/&lt;timestamp&gt;</code></td></tr>
+<tr><td>Install</td><td>Replaces <code>default/</code> and <code>metadata/default.meta</code>; keeps <code>local/</code></td></tr>
+<tr><td><code>btool check</code></td><td>On any problem in the app, the backup is restored and the deploy fails</td></tr>
+<tr><td>Restart + verify</td><td>Restarts <code>Splunkd</code>, waits until it is active, then checks the installed version and that every detection is enabled and scheduled</td></tr>
+</tbody></table></div>
+
+<h2 id="failures">6. What broke, and what it taught</h2>
+<p>The pipeline did not work the first time. Each failure is worth more than the green run that followed.</p>
+<h3>Checkout failed on a SHA-256 repository</h3>
+<pre class="code"><code>fatal: couldn't find remote ref 94b8607b61c98eb28ff8bf0f59e0776cf34d8906d1bcf22d919fa8eb9588519e</code></pre>
+<p>The repository uses SHA-256 object IDs (64 characters instead of 40). The standard checkout action initialises a SHA-1 repository on the runner and cannot fetch them. Because checkout is the first step, the failed deploy changed nothing in Splunk. The fix is a plain-git checkout: <code>git init --object-format=sha256</code>, fetch the exact commit, check it out, with the job token passed for that single command only.</p>
+<h3>The parse check failed all ten detections</h3>
+<pre class="code"><code>[FAIL] AG - Encoded PowerShell Execution (HTTP 400)
+       Error in 'lookup' command: Could not construct lookup 'asset_inventory, hostname, AS, host, OUTPUT, asset_role, priority'.</code></pre>
+<p>The same lookup-permission gap from Part 2, now for a new account: the lookup was readable by the roles that existed when it was shared, not by the new CI role. The pipeline caught a permission problem that would have broken every search run by a non-admin account. The fix was read access for Everyone.</p>
+<h3>The first automated deploy hung while restarting Splunk</h3>
+<pre class="code"><code>[DEPLOY] btool check clean
+[DEPLOY] restarting Splunk
+Failed to stop Splunkd.service: Interactive authentication required.
+wait for splunkd to stop...</code></pre>
+<p>The script was meant to run <code>systemctl restart Splunkd</code> as root, but fell back to <code>splunk restart</code> as the <code>splunk</code> user, which is not allowed to stop a systemd service. The cause was a classic shell bug: under <code>set -o pipefail</code>, <code>systemctl list-unit-files | grep -q Splunkd</code> reports <em>not found</em> when it <em>is</em> found, because <code>grep -q</code> exits on the first match and <code>systemctl</code> then fails with SIGPIPE. The same pattern also hid a worse problem: <code>btool check | grep AG_detections</code> could report our app as clean whenever <code>btool</code> exited non-zero because of another app. Both were fixed by avoiding the pipe:</p>
+<pre class="code"><code># restart: no pipe
+if systemctl cat Splunkd.service &gt;/dev/null 2&gt;&amp;1; then
+    systemctl restart Splunkd      # then wait until 'systemctl is-active' succeeds
+fi
+
+# config check: capture first, then search
+BTOOL_OUT="$(runuser -u splunk -- /opt/splunk/bin/splunk btool check 2&gt;&amp;1 || true)"
+if grep -F "AG_detections" &lt;&lt;&lt;"$BTOOL_OUT"; then
+    restore_backup        # put the previous version back
+    exit 3                # and fail the deploy
+fi</code></pre>
+<p>The deploy's own safety steps worked: the backup was taken and the configuration check passed before the hang, so nothing was left broken. Automation still needs testing, and the fix itself had to go through review and be reinstalled by an administrator, exactly as the security model intends.</p>
+
+<h2 id="green">7. The first green deploy</h2>
+<p>Merging a change now triggers the whole delivery without anyone logging in to the server:</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w3-11-deploy-green.png" alt="Successful deploy run after merging pull request 7: checkout, build package, re-check, deploy and verify in Splunk all green, 5 minutes 41 seconds in total." loading="lazy"><figcaption>Build, re-check, install, restart and verify: green in 5 minutes 41 seconds.</figcaption></figure>
+<pre class="code"><code>[DEPLOY] verifying checksum
+AG_detections-1.1.1.tgz: OK
+[DEPLOY] inspecting archive members
+archive OK
+[DEPLOY] backing up current app to /var/backups/AG_detections/20261209-183905
+[DEPLOY] installing default/ and metadata/default.meta (local/ is kept)
+[DEPLOY] btool check clean
+[DEPLOY] restarting Splunk
+[DEPLOY] done
+[PASS] AG_detections version 1.1.1 installed
+[PASS] AG - Web Server Executing Commands (Pipeline): scheduled (*/5 * * * *), next run 2026-12-09 18:45:00 +03
+...
+0 problem(s) found</code></pre>
+<p>Most of the run time is the verify step waiting for Splunk and Enterprise Security to come back after the restart. On a production search head, the restart would be replaced by a deployment server or a maintenance window.</p>
+
+<h2 id="demo">8. One detection, three delivery methods</h2>
+<p>To close the milestone, the web-shell detection from Part 1 was delivered three ways at once, each in its own app so none could overwrite another:</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-demo-01-three-rules.png" alt="REST search listing three saved searches: Web Server Executing Commands (App) in AG_way2_demo, (manual) in search, and (Pipeline) in AG_detections, all scheduled every five minutes and throttled by host." loading="lazy"><figcaption>The same logic, three times: hand-built, packaged, and pipeline-delivered.</figcaption></figure>
+<p>One command-injection attack against DVWA was then run from the lab's Kali machine:</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-demo-02-three-alerts-fired.png" alt="Triggered Alerts showing the (manual), (Pipeline) and (App) versions all firing within four seconds, all Critical, Per Result." loading="lazy"><figcaption>One attack, three alerts within four seconds. The detection is identical; the delivery is what differs.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th></th><th>Manual (Part 1)</th><th>App (Part 2)</th><th>Pipeline (Part 3)</th></tr></thead><tbody>
+<tr><td>Time to first alert</td><td>Fastest</td><td>Medium</td><td>Slowest to set up</td></tr>
+<tr><td>Peer review</td><td>None</td><td>Possible</td><td>Required before deploy</td></tr>
+<tr><td>Tested against Splunk</td><td>By hand</td><td>By hand</td><td>Every change, automatically</td></tr>
+<tr><td>Rollback</td><td>From memory</td><td>Reinstall the previous package</td><td>Automatic backup; revert the change</td></tr>
+<tr><td>Who touches the server</td><td>Analyst in the UI</td><td>Engineer with shell access</td><td>Nobody; one root-owned script</td></tr>
+<tr><td>Scales to 100+ detections</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+</tbody></table></div>
+<p>After the demonstration, the manual alert and the demo app are removed so a single attack does not raise three alerts; the pipeline-delivered rule remains.</p>
+
+<h2 id="limits">9. Limitations and next steps</h2>
+<ul>
+<li><strong>Regression windows depend on index retention.</strong> Long term, stored sample events should be replayed into a dedicated test index.</li>
+<li><strong>Seven of ten tests are pending.</strong> Their attacks still need to be simulated and recorded; until then the pipeline says so instead of pretending.</li>
+<li><strong>Each deploy restarts Splunk.</strong> Acceptable on a single-node lab; production needs a deployment server or a maintenance window.</li>
+<li><strong>TLS verification is skipped only for <code>localhost</code>,</strong> because the runner and Splunk share the host. A remote Splunk requires a CA bundle.</li>
+</ul>
+<p>Milestone 4 connects these alerts to automation: a webhook from Splunk into n8n, and from there into case management.</p>
+<h3>Checklist</h3>
+<ul>
+<li>Generate the app from source on every run; never store the build output.</li>
+<li>Give CI a read-only service account and a scoped, expiring token.</li>
+<li>Keep a self-hosted runner unprivileged, private and closed to fork pull requests.</li>
+<li>Let Splunk's own parser judge the searches.</li>
+<li>Test detections against recorded real attacks, and report untested ones as pending.</li>
+<li>Give deployment one root-owned script with checksum, inspection, backup, check and rollback.</li>
+<li>Test the automation itself: shell pipelines under <code>pipefail</code> hide failures.</li>
+</ul>
+
+<div class="contact-hook">
+<span class="hook-kicker">Discuss detection engineering</span>
+<p class="hook-title">Building a detection-as-code workflow?</p>
+<p>Connect to discuss CI/CD for SIEM content, detection testing and secure deployment automation.</p>
+<div class="contact-links">
+<a href="mailto:as.ga2019@gmail.com?subject=Splunk%20Detection%20Engineering"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm10 8.2L21.2 6H2.8L12 12.2Zm0 2.4L2 8v10h20V8l-10 6.6Z"/></svg>Email me ↗</a>
+<a href="https://www.linkedin.com/in/1elrawy/" target="_blank" rel="noopener noreferrer"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.44-2.13 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z"/></svg>LinkedIn ↗</a>
+</div>
+</div>
+</article>
+</div>
+<footer class="footer"><div class="wrap footerinner"><span>© 2026 Ashraf Gamal · All rights reserved.</span><a href="/articles.html">Back to the article library ↑</a></div><span class="site-visits" id="site-visits" aria-label="Total site visits"><span class="site-visits-label">SITE VISITS</span><span class="site-visits-widget" id="site-visits-widget" aria-live="polite"><span id="site-visits-counter" class="site-visits-number">—</span></span></span>
+<small class="footer-credit">Analytics powered by <a href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">GoatCounter</a></small></footer>
+<script src="/assets/js/terminal-design.v2.js?v=b4ab5178cb38"></script>
+</body>
+</html>

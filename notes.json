@@ -1,5 +1,25 @@
 [
   {
+    "title": "Splunk Detection Engineering, Part 3: A Detection-as-Code Pipeline",
+    "topic": "Splunk",
+    "topicKey": "splunk",
+    "summary": "Check every Splunk detection change with Sigma lint, Splunk parser checks and regression tests, then deploy it automatically with backup, rollback and verification.",
+    "url": "/articles/splunk-milestone-3-part-3-detection-as-code-pipeline.html",
+    "date": "9 December 2026",
+    "dateISO": "2026-12-09",
+    "readingTime": "13 min read"
+  },
+  {
+    "title": "Splunk Detection Engineering, Part 2: Packaging Detections as a Splunk App",
+    "topic": "Splunk",
+    "topicKey": "splunk",
+    "summary": "Turn plain .spl files into a validated, versioned Splunk app, install it reproducibly, and fix the permission gaps that make app alerts fail silently.",
+    "url": "/articles/splunk-milestone-3-part-2-detections-as-app.html",
+    "date": "9 December 2026",
+    "dateISO": "2026-12-09",
+    "readingTime": "11 min read"
+  },
+  {
     "title": "Splunk Detection Engineering, Part 1: Building a Detection by Hand",
     "topic": "Splunk",
     "topicKey": "splunk",

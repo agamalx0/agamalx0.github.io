@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="description" content="Turn plain .spl detection files into a validated, versioned Splunk app (.tgz), install it reproducibly, and fix the permission problems that make app alerts fail silently.">
+<meta name="keywords" content="Splunk, Splunk app, savedsearches.conf, macros.conf, default.meta, detection engineering, btool, knowledge object permissions, lookup permissions, SIEM engineering">
+<title>Splunk Detection Engineering, Part 2: Packaging Detections as a Splunk App | Ashraf Gamal</title>
+<link rel="canonical" href="https://agamalx0.github.io/articles/splunk-milestone-3-part-2-detections-as-app.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css?v=fc46dc0d7beb">
+<script defer src="/assets/js/article.v4.js?v=3e03f7c8881e"></script>
+<script defer src="/assets/js/site-visits.v4.js?v=20261101"></script>
+<!-- BEGIN GENERATED METADATA -->
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ashraf Gamal | SOC Engineering">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Splunk Detection Engineering, Part 2: Packaging Detections as a Splunk App | Ashraf Gamal">
+<meta property="og:description" content="Turn plain .spl detection files into a validated, versioned Splunk app (.tgz), install it reproducibly, and fix the permission problems that make app alerts fail silently.">
+<meta property="og:url" content="https://agamalx0.github.io/articles/splunk-milestone-3-part-2-detections-as-app.html">
+<meta property="og:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta property="og:image:alt" content="Ashraf Gamal">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Splunk Detection Engineering, Part 2: Packaging Detections as a Splunk App | Ashraf Gamal">
+<meta name="twitter:description" content="Turn plain .spl detection files into a validated, versioned Splunk app (.tgz), install it reproducibly, and fix the permission problems that make app alerts fail silently.">
+<meta name="twitter:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta name="twitter:image:alt" content="Ashraf Gamal">
+<meta property="article:modified_time" content="2026-12-09">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Splunk Detection Engineering, Part 2: Packaging Detections as a Splunk App","description":"Turn plain .spl detection files into a validated, versioned Splunk app (.tgz), install it reproducibly, and fix the permission problems that make app alerts fail silently.","dateModified":"2026-12-09","author":{"@type":"Person","name":"Ashraf Gamal","url":"https://agamalx0.github.io/"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://agamalx0.github.io/articles/splunk-milestone-3-part-2-detections-as-app.html"},"image":"https://agamalx0.github.io/ashraf-avatar.jpg","inLanguage":"en"}</script>
+<!-- END GENERATED METADATA -->
+</head>
+<body class="article-page">
+<header class="topbar"><nav class="nav wrap"><a class="brand" href="/">AG <span class="gradient">/ Notes</span></a><a class="back" href="/articles.html">← Back to all technical notes</a></nav></header>
+<header class="hero wrap">
+<h1>Splunk Detection Engineering, Part 2: <span class="gradient">Packaging Detections as a Splunk App</span></h1>
+<p class="lede">Turn ten plain .spl files into a validated, versioned Splunk app, install it the same way every time, and fix the permission problems that make app alerts fail silently.</p>
+<div class="meta"><span>By Ashraf Gamal</span><span data-article-date>Updated 9 December 2026</span><span class="pill">Splunk · Detection Engineering</span><span data-reading-time>Approx. 11 min read</span></div>
+</header>
+<div class="wrap layout">
+<aside class="toc"><strong>In this guide</strong>
+<a href="#set">1. The detection set</a>
+<a href="#anatomy">2. What a Splunk app is</a>
+<a href="#source">3. Keep detections as source files</a>
+<a href="#build">4. Build the app</a>
+<a href="#install">5. Install the package</a>
+<a href="#lessons">6. What the first deployment exposed</a>
+<a href="#health">7. Prove all ten are running</a>
+<a href="#compare">8. Manual alert versus packaged alert</a>
+<a href="#next">9. What the app still lacks</a>
+</aside>
+<article class="content">
+<div class="callout"><strong>Milestone 3 · Part 2 of 3</strong><p><a href="/articles/splunk-milestone-3-part-1-manual-detection.html">Part 1</a> built one detection by hand and showed that Splunk Web is a form that writes <code>savedsearches.conf</code>. This part writes that configuration deliberately: ten detections kept as plain <code>.spl</code> files, validated and generated into a versioned Splunk app, packaged as a <code>.tgz</code>, and installed the same way every time. It also documents the three problems the first deployment exposed, because each one fails silently.</p></div>
+
+<h2 id="set">1. The detection set</h2>
+<p>The app ships ten detections across the lab's data sources: Windows Security and Sysmon logs from the domain controller and a workstation, FortiGate traffic, Apache access logs and Linux <code>auditd</code> from the DMZ web server.</p>
+<div class="table-wrap"><table><thead><tr><th>Alert</th><th>ATT&amp;CK</th><th>Data source</th></tr></thead><tbody>
+<tr><td>AG - Encoded PowerShell Execution</td><td>T1059.001</td><td>Sysmon EID 1</td></tr>
+<tr><td>AG - Password Spraying</td><td>T1110.003</td><td>Security 4625 / 4771</td></tr>
+<tr><td>AG - Kerberoasting RC4 Service Ticket</td><td>T1558.003</td><td>Security 4769</td></tr>
+<tr><td>AG - Internal Port Scan on Endpoint</td><td>T1046</td><td>Security 5152 / 5157 (Windows Filtering Platform)</td></tr>
+<tr><td>AG - Port Scan Against DMZ</td><td>T1046</td><td>FortiGate traffic</td></tr>
+<tr><td>AG - Web Application Attack Patterns</td><td>T1190</td><td>Apache access log</td></tr>
+<tr><td>AG - Web Directory Brute Force</td><td>T1595.003</td><td>Apache access log</td></tr>
+<tr><td>AG - Web Server Executing Commands</td><td>T1505.003</td><td><code>auditd</code> <code>web_exec</code></td></tr>
+<tr><td>AG - Web Shell File Created</td><td>T1505.003</td><td><code>auditd</code> <code>web_write</code></td></tr>
+<tr><td>AG - Uploaded Script Accessed</td><td>T1505.003</td><td>Apache access log</td></tr>
+</tbody></table></div>
+<p>Building ten of these by hand would mean ten trips through the alert dialog, with nothing recording what was chosen or why. The rest of this part replaces the clicks with files.</p>
+
+<h2 id="anatomy">2. What a Splunk app is</h2>
+<p>A Splunk app is a folder of configuration files. Each piece of detection work maps to exactly one place:</p>
+<div class="table-wrap"><table><thead><tr><th>What you have</th><th>Where it goes</th></tr></thead><tbody>
+<tr><td>Each query, plus its schedule, severity and throttle</td><td>One stanza in <code>default/savedsearches.conf</code></td></tr>
+<tr><td>Each per-rule tuning macro</td><td>One stanza in <code>default/macros.conf</code></td></tr>
+<tr><td>App name, label and version</td><td><code>default/app.conf</code></td></tr>
+<tr><td>Who can read or change it, and whether other apps can see it</td><td><code>metadata/default.meta</code></td></tr>
+</tbody></table></div>
+<p><strong><code>default/</code> versus <code>local/</code>.</strong> The package ships only <code>default/</code>. When someone edits an object in Splunk Web, Splunk writes the change to <code>local/</code>, which overrides <code>default/</code> and survives an upgrade of the app. That separation is what makes an app safe to redeploy: the reviewed content is replaced, runtime hotfixes are kept until someone moves them into the source.</p>
+
+<h2 id="source">3. Keep detections as source files</h2>
+<p>Each detection starts as its query in its own file, and one CSV holds the alert settings. The query says <em>what</em> to find; the CSV says <em>how to run it</em>.</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/pkg-00-kit-structure.png" alt="Terminal showing the app-builder folder: build_app.py, detections/detections.csv and ten .spl files in detections/spl." loading="lazy"><figcaption>Source layout: one <code>.spl</code> per detection, one CSV, one build script.</figcaption></figure>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/pkg-01-spl-file.png" alt="Contents of 07_web_server_command_exec.spl ending with the web_server_command_exec_filter macro." loading="lazy"><figcaption>A detection file is just the search. The last line is its filter macro.</figcaption></figure>
+<p><strong>The filter-macro pattern.</strong> Every detection ends with its own macro, for example <code>`web_server_command_exec_filter`</code>, shipped with the definition <code>search *</code>. Tuning (excluding a scanner, a service account, a known job) happens in that macro, never in the detection logic. This is the same convention Splunk's own Enterprise Security Content Update uses, and it means a tuning change cannot accidentally break the detection itself.</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/pkg-02-detections-csv.png" alt="detections.csv shown as a table with columns spl_file, name, description, severity and cron for all ten detections." loading="lazy"><figcaption><code>detections.csv</code>: one row per detection.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Column</th><th>Becomes in Splunk</th></tr></thead><tbody>
+<tr><td><code>name</code></td><td>Alert title (<code>AG - …</code>)</td></tr>
+<tr><td><code>cron</code>, <code>earliest</code></td><td>Schedule and search window</td></tr>
+<tr><td><code>severity</code></td><td>Alert severity, 1–6</td></tr>
+<tr><td><code>throttle_fields</code></td><td>Per-entity suppression</td></tr>
+<tr><td><code>filter_macro</code></td><td>The tuning macro the query must end with</td></tr>
+</tbody></table></div>
+
+<h2 id="build">4. Build the app</h2>
+<p>A small Python script (<code>build_app.py</code>, standard library only) turns the source files into the app. It runs in four stages:</p>
+<ol>
+<li><strong>Validate.</strong> Names start with <code>AG - </code> and are unique, severity is 1–6, cron has five fields, the SPL file exists, the query ends with its own filter macro, and no SPL line would break the <code>.conf</code> format.</li>
+<li><strong>Generate</strong> <code>savedsearches.conf</code> (one stanza per CSV row) and <code>macros.conf</code> (one filter macro per detection).</li>
+<li><strong>Write</strong> <code>app.conf</code> (identity and version) and <code>default.meta</code> (read for everyone, write for admin, exported to all apps).</li>
+<li><strong>Package</strong> a <code>.tgz</code> with no <code>local/</code>, no workstation user names (owner <code>0/0</code>), clean permissions, and a <code>.sha256</code> checksum.</li>
+</ol>
+<pre class="code"><code>python3 build_app.py --version 1.0.0</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/pkg-03-build-output.png" alt="build_app.py output: 10 detections validated, app folder build/AG_detections, package AG_detections-1.0.0.tgz and its sha256." loading="lazy"><figcaption>Validated, generated and packaged in one command.</figcaption></figure>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/pkg-06-package-contents.png" alt="File list of build/AG_detections: default/app.conf, default/macros.conf, default/savedsearches.conf and metadata/default.meta." loading="lazy"><figcaption>The whole app: four files.</figcaption></figure>
+<p>This is the stanza the builder generates for the detection from Part 1. Compare it with the dialog fields: it is the same alert, written on purpose.</p>
+<pre class="code"><code>[AG - Web Server Executing Commands]
+description = T1505.003 - www-data executed commands outside the application baseline (auditd web_exec).
+search = index=linux sourcetype=linux_audit host=dvwa type=SYSCALL key=web_exec NOT comm IN ("sh", "dash", "git", "ping") \
+| bin _time span=5m \
+| stats count values(comm) AS commands values(exe) AS binaries values(auid) AS auid BY _time host uid \
+| eval login_session=if(auid="4294967295", "none (service process)", auid) \
+| lookup asset_inventory hostname AS host OUTPUT asset_role, priority \
+| eval mitre_technique="T1505.003", rule_name="web_server_command_exec" \
+| `web_server_command_exec_filter`
+dispatch.earliest_time = -6m@m
+dispatch.latest_time = -1m@m
+cron_schedule = */5 * * * *
+enableSched = 1
+alert.track = 1
+alert.severity = 5
+alert.digest_mode = 0
+alert.suppress = 1
+alert.suppress.period = 15m
+alert.suppress.fields = host</code></pre>
+<p>Two <code>.conf</code> rules catch people out, and the validator enforces both:</p>
+<ul>
+<li>A multi-line value needs <code> \</code> at the end of every line except the last.</li>
+<li>A line that starts with <code>[</code> is read as a new stanza, so a subsearch must never begin a line.</li>
+</ul>
+
+<h2 id="install">5. Install the package</h2>
+<p>After copying the package and its checksum to the Splunk server:</p>
+<pre class="code"><code>cd build
+sha256sum -c AG_detections-1.0.0.tgz.sha256
+sudo tar -xzf AG_detections-1.0.0.tgz -C /opt/splunk/etc/apps/
+sudo chown -R splunk:splunk /opt/splunk/etc/apps/AG_detections
+sudo /opt/splunk/bin/splunk btool check 2&gt;&amp;1 | grep AG_detections || echo "btool check: no issues in AG_detections"
+sudo systemctl restart Splunkd</code></pre>
+<p>Use the account Splunk actually runs as (<code>ps -o user= -C splunkd | head -1</code>); in this lab that is <code>splunk</code>. <code>btool check</code> validates every <code>.conf</code> file before the restart, so a broken key is caught while it is still cheap.</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/pkg-07-btool-check.png" alt="btool check filtered for AG_detections printing: btool check: no issues in AG_detections." loading="lazy"><figcaption>Configuration check before restarting Splunk.</figcaption></figure>
+<p>After the restart, list what the app owns. Filtering on <code>eai:acl.app</code> matters on a search head with Enterprise Security: without it, the REST call returns every saved search visible from the app, which here was more than 3,000.</p>
+<pre class="code"><code>| rest /servicesNS/-/AG_detections/saved/searches splunk_server=local count=0
+| search eai:acl.app=AG_detections title="AG - *"
+| table title cron_schedule dispatch.earliest_time dispatch.latest_time alert.severity alert.suppress.fields alert.suppress.period disabled
+| sort title</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w2-03-app-installed.png" alt="REST search listing the ten AG detections with cron schedules, -6m@m and -1m@m windows, severities 3 to 5, throttle fields, 15m suppression and disabled 0." loading="lazy"><figcaption>All ten detections installed and enabled with the intended schedule, window, severity and throttling.</figcaption></figure>
+
+<h2 id="lessons">6. What the first deployment exposed</h2>
+<p>The app installed cleanly, yet no alert produced anything. Each of the causes below fails <strong>silently</strong>: no error in the UI, no red banner, just an empty Triggered Alerts page.</p>
+<div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead><tbody>
+<tr><td><code>btool check</code> at startup: <em>Invalid key in stanza … is_scheduled (value: 1)</em> on all ten stanzas</td><td><code>is_scheduled</code> is a read-only attribute reported by the REST API, not a <code>savedsearches.conf</code> setting</td><td>Removed from the generator; scheduling is controlled only by <code>enableSched = 1</code></td></tr>
+<tr><td>Alerts scheduled, but every run failed: <em>Error in 'lookup' command: Could not construct lookup 'asset_inventory' … No actions executed</em></td><td>A lookup has two objects. The <strong>definition</strong> was shared globally, but the <strong>table file</strong> was shared only in the Search app. App-owned searches run as <code>nobody</code> from <code>AG_detections</code> and could not read it</td><td>Lookup table file permissions → All apps, Everyone read</td></tr>
+<tr><td>Searches using <code>`sysmon_data`</code> or <code>`firewall_traffic`</code> could not expand them</td><td>The base macros were shared to the Search app only</td><td>Macro permissions → All apps</td></tr>
+<tr><td>The scheduler health table stayed empty while all of the above was happening</td><td>Runs that fail are logged by <code>SavedSplunker</code> as <code>ERROR</code> lines, not as normal scheduler records</td><td>Monitor failed runs separately (search below)</td></tr>
+</tbody></table></div>
+<pre class="code"><code>index=_internal source=*scheduler.log* "AG_detections" log_level=ERROR
+| stats count latest(_raw) AS last_error BY savedsearch_id</code></pre>
+<p>The common thread is <strong>knowledge-object permissions across apps</strong>. Everything worked in the Search app during development because every object was local there. Moving detections into their own app is exactly what reveals which dependencies were never shared.</p>
+
+<h2 id="health">7. Prove all ten are running</h2>
+<p>With the permissions fixed, a single scheduler search shows the health of every detection in the app:</p>
+<pre class="code"><code>index=_internal sourcetype=scheduler app=AG_detections savedsearch_name="AG - *"
+| stats count AS runs
+        count(eval(status="success")) AS successful
+        sum(result_count) AS total_results
+        count(eval(result_count&gt;0 AND suppressed!=1)) AS fired
+        count(eval(suppressed=1)) AS suppressed
+        avg(run_time) AS avg_runtime_s
+        BY savedsearch_name
+| eval avg_runtime_s=round(avg_runtime_s, 2)
+| sort savedsearch_name</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w2-05-detection-health.png" alt="Scheduler health table for the ten AG detections: every run successful; Web Server Executing Commands shows total_results 2 and suppressed 1." loading="lazy"><figcaption>Every detection running on schedule with a 100% success rate. The command-injection test produced results, and the following run was suppressed by throttling.</figcaption></figure>
+<p>The screenshot was taken with an earlier version of the query that counted <code>fired</code> from <code>alert_actions</code>, which is why that column shows 0. <em>Add to Triggered Alerts</em> is alert tracking, not an alert action, so <code>alert_actions</code> stays empty. The query above derives <code>fired</code> from <code>result_count</code> and <code>suppressed</code> instead.</p>
+<p>The average run time of 11–14 seconds for a 5-minute window is mostly scheduler start-up overhead on a single node that also runs Enterprise Security. It does not matter for ten detections, but it is the first number to watch as the content grows.</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w2-06-app-alert-fired.png" alt="Triggered Alerts filtered to the AG_detections app showing AG - Web Server Executing Commands, Critical, Per Result." loading="lazy"><figcaption>The same detection as Part 1, now firing from the packaged app.</figcaption></figure>
+
+<h2 id="compare">8. Manual alert versus packaged alert</h2>
+<p>Comparing the effective configuration of the Part 1 alert with the app's version shows what each approach really produces:</p>
+<pre class="code"><code>cd /opt/splunk/bin
+sudo ./splunk btool savedsearches list "AG - Web Server Executing Commands (manual)" &gt; /tmp/manual.txt
+sudo ./splunk btool savedsearches list "AG - Web Server Executing Commands" --app=AG_detections &gt; /tmp/app.txt
+diff &lt;(grep -vE "^\[" /tmp/manual.txt | sort) &lt;(grep -vE "^\[" /tmp/app.txt | sort)</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w2-04-manual-vs-app-diff.png" alt="diff output where the manual alert contains many additional action, auto_summarize and display defaults that the app version does not set." loading="lazy"><figcaption>The detection logic is identical; the manual alert carries dozens of defaults written by the UI and the installed apps.</figcaption></figure>
+<p>The detection logic matches. The difference is everything around it: the UI wrote dozens of <code>action.*</code>, <code>auto_summarize.*</code> and display defaults that nobody chose, while the app contains only what was specified. A reviewer can read the app's stanza in a minute; reviewing the manual one means first working out which lines matter.</p>
+
+<h2 id="next">9. What the app still lacks</h2>
+<p>Packaging solves repeatability: the same detections, built and installed the same way, with a version number and a checksum. It does not yet solve:</p>
+<ul>
+<li><strong>Review before deployment.</strong> Nothing stops an unreviewed change from being packaged and installed.</li>
+<li><strong>Testing against Splunk.</strong> The builder validates structure, not whether Splunk can parse the search or whether it still finds the attack.</li>
+<li><strong>Hands-off deployment.</strong> Someone still copies a file, extracts it and restarts Splunk.</li>
+</ul>
+<p><strong>Part 3</strong> puts the builder inside a detection-as-code pipeline that does all three.</p>
+<h3>Checklist</h3>
+<ul>
+<li>Keep each detection as its own <code>.spl</code> file and its alert settings in one reviewed table.</li>
+<li>End every detection with its own filter macro; tune there, never in the logic.</li>
+<li>Generate <code>default/</code> only; let <code>local/</code> hold runtime overrides.</li>
+<li>Package with a checksum and inspect the archive before installing.</li>
+<li>Run <code>btool check</code> before restarting Splunk.</li>
+<li>Share every dependency (lookup <em>definition and file</em>, base macros) with the app that uses it.</li>
+<li>Monitor failed runs as well as the scheduler health table.</li>
+</ul>
+
+<div class="contact-hook">
+<span class="hook-kicker">Discuss detection engineering</span>
+<p class="hook-title">Packaging or maintaining Splunk detection content?</p>
+<p>Connect to discuss detection engineering, Splunk app design and SIEM content management.</p>
+<div class="contact-links">
+<a href="mailto:as.ga2019@gmail.com?subject=Splunk%20Detection%20Engineering"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm10 8.2L21.2 6H2.8L12 12.2Zm0 2.4L2 8v10h20V8l-10 6.6Z"/></svg>Email me ↗</a>
+<a href="https://www.linkedin.com/in/1elrawy/" target="_blank" rel="noopener noreferrer"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.44-2.13 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z"/></svg>LinkedIn ↗</a>
+</div>
+</div>
+</article>
+</div>
+<footer class="footer"><div class="wrap footerinner"><span>© 2026 Ashraf Gamal · All rights reserved.</span><a href="/articles.html">Back to the article library ↑</a></div><span class="site-visits" id="site-visits" aria-label="Total site visits"><span class="site-visits-label">SITE VISITS</span><span class="site-visits-widget" id="site-visits-widget" aria-live="polite"><span id="site-visits-counter" class="site-visits-number">—</span></span></span>
+<small class="footer-credit">Analytics powered by <a href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">GoatCounter</a></small></footer>
+<script src="/assets/js/terminal-design.v2.js?v=b4ab5178cb38"></script>
+</body>
+</html>
