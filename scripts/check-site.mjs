@@ -6,10 +6,12 @@ import path from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFile(path.join(root,p),'utf8');
 const notes=JSON.parse(await read('notes.json'));
-for(const p of ['index.html','articles.html']){
+// The homepage shows the newest 6 notes; the library shows them all.
+const newest=[...notes].sort((a,b)=>b.dateISO.localeCompare(a.dateISO));
+for(const [p,expected] of [['index.html',newest.slice(0,6)],['articles.html',notes]]){
   const html=await read(p);
-  assert.equal((html.match(/class="card note-card"/g)||[]).length,notes.length,p+' static cards');
-  for(const note of notes) assert(html.includes('href="'+note.url+'"'),p+' missing note '+note.url);
+  assert.equal((html.match(/class="card note-card"/g)||[]).length,expected.length,p+' static cards');
+  for(const note of expected) assert(html.includes('href="'+note.url+'"'),p+' missing note '+note.url);
   assert(!html.includes('Loading technical notes'),p+' loading placeholder');
 }
 const sitemap=await read('sitemap.xml');

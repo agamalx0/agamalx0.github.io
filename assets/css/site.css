@@ -1,5 +1,5 @@
 /* Spectrum design system — shared homepage, library and article styles */
-:root{color-scheme:dark;--bg:#0a0b0d;--surface:#10131a;--surface-2:#121722;--border:#1d222d;--border-hover:#3a4256;--text:#D9DFEA;--muted:#9AA4B6;--accent:#6EA8FF;--button:#8DB8FF;--rgb:linear-gradient(90deg,#ff3355,#ffb02e,#2dff8f,#3d9bff,#b45cff,#ff3355);--topic-wazuh:#b45cff;--topic-dfir:#2dff8f;--topic-qradar:#3d9bff;--topic-splunk:#2dff8f;--topic-auto:#ff6b86;--font-head:"Space Grotesk",sans-serif;--font-body:"JetBrains Mono",monospace}
+:root{color-scheme:dark;--bg:#0a0b0d;--surface:#10131a;--surface-2:#121722;--border:#1d222d;--border-hover:#3a4256;--text:#D9DFEA;--muted:#9AA4B6;--accent:#6EA8FF;--button:#8DB8FF;--rgb:linear-gradient(90deg,#ff3355,#ffb02e,#2dff8f,#3d9bff,#b45cff,#ff3355);--topic-wazuh:#b45cff;--topic-dfir:#2dff8f;--topic-qradar:#3d9bff;--topic-splunk:#2dff8f;--topic-auto:#ff6b86;--accent-grad:linear-gradient(90deg,#3d9bff,#b45cff);--font-head:"Space Grotesk",sans-serif;--font-body:"JetBrains Mono",monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:100px;background:var(--bg)}
 body{margin:0;min-width:320px;background:var(--bg);color:var(--text);font:15px/1.75 var(--font-body);overflow-x:hidden}
@@ -15,7 +15,7 @@ img,svg{max-width:100%}
 .w{width:min(1280px,calc(100% - 64px));margin:0 auto;position:relative;z-index:1}
 .d{font-family:var(--font-head)}
 .dim{color:var(--muted)}
-.rgbt,.acc{display:inline-block;background:var(--rgb);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:spectrum-flow 10s linear infinite}
+.rgbt,.acc{display:inline-block;background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .rgbb{position:relative;border-radius:14px;background:var(--surface)}
 .rgbb:before{content:"";position:absolute;inset:-1px;border-radius:15px;padding:1px;background:var(--rgb);background-size:300% 100%;animation:spectrum-flow 10s linear infinite;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .card{position:relative;min-width:0;overflow:hidden;padding:26px;background:var(--surface);border:1px solid var(--border);border-radius:14px;transition:transform .22s ease,border-color .22s ease}
@@ -31,14 +31,14 @@ img,svg{max-width:100%}
 .four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .six{grid-template-columns:repeat(6,minmax(0,1fr))}
 .sec{display:flex;align-items:center;gap:14px;color:#8D96A8;font-size:12px;letter-spacing:.2em}
-.sec i{display:block;flex:none;width:44px;height:2px;background:var(--rgb);background-size:300% 100%;animation:spectrum-flow 10s linear infinite}
+.sec i{display:block;flex:none;width:44px;height:2px;background:var(--accent-grad)}
 .tag{font-size:12px;letter-spacing:.14em}
 .big{font:700 52px/1 var(--font-head);letter-spacing:-.03em}
 .mini{font-size:12px;color:var(--muted)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border:1px solid #2a3040;border-radius:999px;color:#E8ECF4;font:500 12px/1.5 var(--font-body);letter-spacing:.06em;transition:transform .2s,border-color .2s,box-shadow .2s}
 .btn:hover{transform:translateY(-2px);border-color:var(--accent)}
 .btn.p{border-color:transparent;background:var(--button);color:var(--bg);font-weight:700}
-.btn.p:hover{background:var(--rgb);background-size:300% 100%;animation:spectrum-flow 4s linear infinite;box-shadow:0 8px 24px #3d9bff44}
+.btn.p:hover{background:var(--accent-grad);box-shadow:0 8px 24px #3d9bff44}
 .chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0 7px 9px 0;padding:6px 14px;border:1px solid #232937;border-radius:999px;background:transparent;color:#C7CEDC;font-size:12px;line-height:1.4;transition:transform .2s,border-color .2s,color .2s,background .2s;cursor:pointer}
 .chip:hover{transform:translateY(-2px);border-color:var(--accent);color:#fff}
 .chip.on,.chip[aria-pressed="true"]{border-color:#E8ECF4;background:#E8ECF4;color:var(--bg)}
@@ -76,7 +76,7 @@ img,svg{max-width:100%}
 .tool-track{display:flex;width:max-content;animation:tool-scroll 48s linear infinite}
 .tool-track.reverse{animation-direction:reverse;animation-duration:62s}
 .tool-track .chip{flex:none;margin:0 12px 0 0;padding:10px 22px;background:var(--surface);border-color:#252b38;white-space:nowrap;font-size:12px}
-.tool-track .chip:hover{border-color:transparent;background:var(--rgb);background-size:300% 100%;color:var(--bg);font-weight:600;animation:spectrum-flow 4s linear infinite;box-shadow:0 8px 24px #3d9bff33}
+.tool-track .chip:hover{border-color:var(--accent);color:#fff;box-shadow:0 8px 24px #3d9bff33}
 .tl{position:relative;margin-left:6px;padding-left:32px;border-left:1px solid #2a3040}
 .tl .it{position:relative;padding-bottom:34px}
 .tl .it:last-child{padding-bottom:0}
@@ -503,3 +503,20 @@ html{scroll-padding-top:var(--header-offset,100px)}
   .site-footer>.footer-credit{grid-row:3}
   .site-footer>a{grid-row:4}
 }
+
+/* Homepage readability: a sans for running text, mono kept for labels, tags and data */
+.home{--font-text:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.home main{font-family:var(--font-text);font-size:16px}
+.home main :is(.sec,.tag,.mini,.chip,.btn,.note-meta,.note-topic,.role-pills,.sp-wrap,.lane-number,.stat-card,.loop-note){font-family:var(--font-body)}
+.home .hero-copy{font-size:17px;line-height:1.7}
+.home .lane-step .dim{font-size:14px}
+.home .note-card p{font-size:14.5px}
+/* Expertise cards: line icons in one accent */
+.exp-icon{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--border-hover);border-radius:12px;color:var(--accent);transition:transform .3s,border-color .3s}
+.exp-icon svg{width:22px;height:22px}
+.card:hover .exp-icon{transform:translateY(-3px);border-color:var(--accent)}
+/* Real tool logos inside the marquee chips */
+.chip-logo{flex:none;width:auto;height:16px}
+.chip-logo.ink{filter:invert(1)}
+/* Homepage: six latest notes as two full rows of three */
+@media(min-width:901px){.home .notes-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

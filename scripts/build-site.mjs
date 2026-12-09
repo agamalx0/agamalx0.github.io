@@ -21,8 +21,10 @@ for(const n of notes){
   }
 }
 notes.sort((a,b)=>b.dateISO.localeCompare(a.dateISO));
-const cards = notes.map(n=>'<a class="card note-card" href="'+esc(n.url)+'" data-topic="'+esc(n.topicKey)+'" aria-label="Open technical note: '+esc(n.title)+'"><span class="note-topic topic-'+esc(n.topicKey)+'">'+esc(n.topic)+'</span><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary)+'</p><div class="note-meta"><time datetime="'+esc(n.dateISO)+'" title="Last updated">'+esc(n.date)+'</time><span>'+esc(n.readingTime)+'</span></div></a>').join('\n');
-for(const [p,id] of [['index.html','notes-grid'],['articles.html','library-grid']]){
+const card = n=>'<a class="card note-card" href="'+esc(n.url)+'" data-topic="'+esc(n.topicKey)+'" aria-label="Open technical note: '+esc(n.title)+'"><span class="note-topic topic-'+esc(n.topicKey)+'">'+esc(n.topic)+'</span><h3>'+esc(n.title)+'</h3><p>'+esc(n.summary)+'</p><div class="note-meta"><time datetime="'+esc(n.dateISO)+'" title="Last updated">'+esc(n.date)+'</time><span>'+esc(n.readingTime)+'</span></div></a>';
+const HOME_NOTES = 6;
+for(const [p,id,list] of [['index.html','notes-grid',notes.slice(0,HOME_NOTES)],['articles.html','library-grid',notes]]){
+  const cards = list.map(card).join('\n');
   let html = await read(p);
   const start = new RegExp('(<div id="'+id+'"[^>]*>)[\\s\\S]*?(?=\\n</section>|\\n</main>)');
   if(!start.test(html)) throw Error('Cannot locate grid: '+p);
