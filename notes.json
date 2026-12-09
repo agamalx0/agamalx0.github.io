@@ -1,5 +1,15 @@
 [
   {
+    "title": "Splunk Detection Engineering, Part 1: Building a Detection by Hand",
+    "topic": "Splunk",
+    "topicKey": "splunk",
+    "summary": "Build a scheduled web-shell detection in Splunk Web, prove it fires and throttles from scheduler logs, and see what the UI writes to savedsearches.conf.",
+    "url": "/articles/splunk-milestone-3-part-1-manual-detection.html",
+    "date": "9 December 2026",
+    "dateISO": "2026-12-09",
+    "readingTime": "9 min read"
+  },
+  {
     "title": "Automated Wazuh Daily Healthcheck with n8n",
     "topic": "Automation / n8n",
     "topicKey": "automation",
