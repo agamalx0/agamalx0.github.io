@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="description" content="Build one scheduled Splunk detection by hand, prove it fires and throttles from the scheduler logs, and see exactly what Splunk Web writes to savedsearches.conf.">
+<meta name="keywords" content="Splunk, detection engineering, scheduled alert, savedsearches.conf, btool, throttling, auditd, web shell, T1505.003, SIEM engineering">
+<title>Splunk Detection Engineering, Part 1: Building a Detection by Hand | Ashraf Gamal</title>
+<link rel="canonical" href="https://agamalx0.github.io/articles/splunk-milestone-3-part-1-manual-detection.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css?v=fc46dc0d7beb">
+<script defer src="/assets/js/article.v4.js?v=3e03f7c8881e"></script>
+<script defer src="/assets/js/site-visits.v4.js?v=20261101"></script>
+<!-- BEGIN GENERATED METADATA -->
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ashraf Gamal | SOC Engineering">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Splunk Detection Engineering, Part 1: Building a Detection by Hand | Ashraf Gamal">
+<meta property="og:description" content="Build one scheduled Splunk detection by hand, prove it fires and throttles from the scheduler logs, and see exactly what Splunk Web writes to savedsearches.conf.">
+<meta property="og:url" content="https://agamalx0.github.io/articles/splunk-milestone-3-part-1-manual-detection.html">
+<meta property="og:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta property="og:image:alt" content="Ashraf Gamal">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Splunk Detection Engineering, Part 1: Building a Detection by Hand | Ashraf Gamal">
+<meta name="twitter:description" content="Build one scheduled Splunk detection by hand, prove it fires and throttles from the scheduler logs, and see exactly what Splunk Web writes to savedsearches.conf.">
+<meta name="twitter:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta name="twitter:image:alt" content="Ashraf Gamal">
+<meta property="article:modified_time" content="2026-12-09">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Splunk Detection Engineering, Part 1: Building a Detection by Hand","description":"Build one scheduled Splunk detection by hand, prove it fires and throttles from the scheduler logs, and see exactly what Splunk Web writes to savedsearches.conf.","dateModified":"2026-12-09","author":{"@type":"Person","name":"Ashraf Gamal","url":"https://agamalx0.github.io/"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://agamalx0.github.io/articles/splunk-milestone-3-part-1-manual-detection.html"},"image":"https://agamalx0.github.io/ashraf-avatar.jpg","inLanguage":"en"}</script>
+<!-- END GENERATED METADATA -->
+</head>
+<body class="article-page">
+<header class="topbar"><nav class="nav wrap"><a class="brand" href="/">AG <span class="gradient">/ Notes</span></a><a class="back" href="/articles.html">← Back to all technical notes</a></nav></header>
+<header class="hero wrap">
+<h1>Splunk Detection Engineering, Part 1: <span class="gradient">Building a Detection by Hand</span></h1>
+<p class="lede">Build one scheduled detection in Splunk Web, prove from the scheduler logs that it fires and throttles, and see exactly what the UI writes to disk.</p>
+<div class="meta"><span>By Ashraf Gamal</span><span data-article-date>Updated 9 December 2026</span><span class="pill">Splunk · Detection Engineering</span><span data-reading-time>Approx. 9 min read</span></div>
+</header>
+<div class="wrap layout">
+<aside class="toc"><strong>In this guide</strong>
+<a href="#detection">1. The detection and why it matters</a>
+<a href="#search">2. Write and test the search</a>
+<a href="#alert">3. Save it as a scheduled alert</a>
+<a href="#fires">4. Prove it fires</a>
+<a href="#scheduler">5. Prove it from the scheduler logs</a>
+<a href="#throttle">6. Prove throttling works</a>
+<a href="#conf">7. What the UI actually wrote</a>
+<a href="#limits">8. Where the manual approach stops</a>
+</aside>
+<article class="content">
+<div class="callout"><strong>Milestone 3 · Part 1 of 3</strong><p>Milestone 3 of my Splunk lab series is detection engineering. The same detection is delivered three ways: by hand in Splunk Web (this part), as a packaged Splunk app (Part 2), and through a detection-as-code pipeline with automated tests (Part 3). This part builds the foundation: what every alert setting does, how to prove a detection works instead of assuming it does, and what Splunk stores when you click <strong>Save</strong>.</p></div>
+
+<h2 id="detection">1. The detection and why it matters</h2>
+<p>The target is a deliberately vulnerable web application (DVWA) on an Ubuntu server in the lab's DMZ. When an attacker exploits command injection or uploads a web shell, the operating system sees something a web server should almost never do: the web server's own account starts running programs such as <code>id</code>, <code>whoami</code> or <code>bash</code>. This maps to MITRE ATT&amp;CK <strong>T1505.003 – Server Software Component: Web Shell</strong>.</p>
+<p>The telemetry comes from Linux <code>auditd</code>. One rule records every program executed by the web server account (UID 33, <code>www-data</code> on Ubuntu) and tags it with the key <code>web_exec</code>:</p>
+<pre class="code"><code># /etc/audit/rules.d/web.rules
+-a always,exit -F arch=b64 -S execve -F euid=33 -k web_exec
+-a always,exit -F arch=b32 -S execve -F euid=33 -k web_exec</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Lab value</th></tr></thead><tbody>
+<tr><td>Host</td><td><code>dvwa</code> (Ubuntu 24.04, Apache + DVWA, DMZ behind the FortiGate)</td></tr>
+<tr><td>Index / sourcetype</td><td><code>linux</code> / <code>linux_audit</code></td></tr>
+<tr><td>Signal</td><td><code>SYSCALL</code> records with <code>key=web_exec</code></td></tr>
+<tr><td>ATT&amp;CK</td><td>T1505.003</td></tr>
+</tbody></table></div>
+<p>Why this signal works better than web logs here: DVWA's command injection is sent as an HTTP <strong>POST</strong>. Apache does not log POST bodies, so the access log only shows a normal request with status 200. The host telemetry shows what actually ran.</p>
+
+<h2 id="search">2. Write and test the search</h2>
+<p>Start in <strong>Search &amp; Reporting</strong> and get the search right before thinking about alerting:</p>
+<pre class="code"><code>index=linux sourcetype=linux_audit host=dvwa type=SYSCALL key=web_exec NOT comm IN ("sh", "dash", "git", "ping")
+| bin _time span=5m
+| stats count values(comm) AS commands values(exe) AS binaries values(auid) AS auid BY _time host uid
+| eval login_session=if(auid="4294967295", "none (service process)", auid)
+| lookup asset_inventory hostname AS host OUTPUT asset_role, priority
+| eval mitre_technique="T1505.003", rule_name="web_server_command_exec"</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>Why it is there</th></tr></thead><tbody>
+<tr><td><code>NOT comm IN (...)</code></td><td>The <strong>application baseline</strong>. DVWA legitimately runs <code>sh</code>, <code>ping</code> (its ping page) and <code>git</code> (version check). Everything else executed by <code>www-data</code> is suspicious.</td></tr>
+<tr><td><code>bin _time span=5m</code> + <code>stats</code></td><td>Groups the commands of one attack burst into a single row per host instead of one alert per process.</td></tr>
+<tr><td><code>auid = 4294967295</code></td><td>The audit "login UID" is unset: no human logged in to start these processes. Commands with no login session that come from the web server account came through the web application.</td></tr>
+<tr><td><code>lookup asset_inventory</code></td><td>Adds asset role and priority from the knowledge layer built in Milestone 2, so the analyst sees "Web Server (DMZ), High" immediately.</td></tr>
+<tr><td><code>mitre_technique</code>, <code>rule_name</code></td><td>Stable fields for triage, reporting and the SOAR hand-off later in the series.</td></tr>
+</tbody></table></div>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w1-01-search-results.png" alt="Splunk search results showing www-data on host dvwa running id and whoami, plus htcacheclean, enriched with asset role Web Server (DMZ) and priority High." loading="lazy"><figcaption>The test search over 24 hours: the simulated injection (<code>id</code>, <code>whoami</code>) and a second row, <code>htcacheclean</code>.</figcaption></figure>
+<p><strong>Testing found a false positive.</strong> The second row is <code>htcacheclean</code>, Apache's own cache-cleaning utility, running as <code>www-data</code>. It is legitimate, so it belongs in the baseline. This is exactly why the search is tested against real data before it becomes an alert: an untested rule would have paged an analyst for a housekeeping job. The fix is one more entry in the exclusion list:</p>
+<pre class="code"><code>NOT comm IN ("sh", "dash", "git", "ping", "htcacheclean")</code></pre>
+
+<h2 id="alert">3. Save it as a scheduled alert</h2>
+<p>Select <strong>Save As → Alert</strong>. Every field in this dialog is a decision worth making deliberately:</p>
+<div class="table-wrap"><table><thead><tr><th style="white-space:nowrap">Setting</th><th>Value</th><th>Reason</th></tr></thead><tbody>
+<tr><td style="white-space:nowrap">Title</td><td><code>AG - Web Server Executing Commands (manual)</code></td><td>Owner prefix + behaviour. Easy to filter, and readable in a triage queue.</td></tr>
+<tr><td style="white-space:nowrap">Description</td><td>T1505.003 – www-data executed commands outside the app baseline</td><td>The analyst should know <em>why</em> it fired without opening the search.</td></tr>
+<tr><td style="white-space:nowrap">Permissions</td><td>Shared in App</td><td>A private alert belongs to one user account and disappears with it.</td></tr>
+<tr><td style="white-space:nowrap">Alert type</td><td>Scheduled, cron <code>*/5 * * * *</code></td><td>Real-time alerts hold a search slot permanently. A 5-minute schedule balances detection delay against search load.</td></tr>
+<tr><td style="white-space:nowrap">Time range</td><td><code>-6m@m</code> to <code>-1m@m</code></td><td>The 1-minute offset lets late events finish indexing; the 6-minute window overlaps the previous run by one minute so nothing falls in a gap.</td></tr>
+<tr><td style="white-space:nowrap">Trigger</td><td>Number of results &gt; 0, <strong>For each result</strong></td><td>Any match is suspicious, and each host gets its own alert instead of one merged notification.</td></tr>
+<tr><td style="white-space:nowrap">Throttle</td><td>Field <code>host</code>, 15 minutes</td><td>One alert per compromised host per 15 minutes, not one every 5 minutes. A second victim still alerts immediately.</td></tr>
+<tr><td style="white-space:nowrap">Action</td><td>Add to Triggered Alerts, severity <strong>Critical</strong></td><td>Command execution on an internet-facing server is a likely compromise. Webhook automation comes in Milestone 4.</td></tr>
+</tbody></table></div>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w1-02-alert-settings-top.png" alt="Splunk Save As Alert dialog with title, description, Shared in App permissions, scheduled cron */5, trigger for each result and throttle field host." loading="lazy"><figcaption>Alert identity, sharing, schedule and trigger condition.</figcaption></figure>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w1-03-alert-settings-bottom.png" alt="Splunk Save As Alert dialog showing throttle on host for 15 minutes and the Add to Triggered Alerts action with severity Critical." loading="lazy"><figcaption>Throttling by entity and the triggered-alert action.</figcaption></figure>
+<p><strong>Throttle by entity, not by rule.</strong> Splunk requires a value in <em>Suppress results containing field value</em> when throttling is combined with <em>For each result</em>. Choosing <code>host</code> silences repeats from the same server without ever hiding a second victim.</p>
+
+<h2 id="fires">4. Prove it fires</h2>
+<p>With the alert saved, the attack was repeated from the lab's Kali machine against DVWA's command-injection page. Within one schedule interval the alert appeared in <strong>Activity → Triggered Alerts</strong>:</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w1-04-triggered-alert.png" alt="Splunk Triggered Alerts page listing AG - Web Server Executing Commands (manual) in the search app with severity Critical and mode Per Result." loading="lazy"><figcaption>The alert fired: Critical, per result, from the <code>search</code> app.</figcaption></figure>
+
+<h2 id="scheduler">5. Prove it from the scheduler logs</h2>
+<p>The UI shows that something fired. The scheduler log shows how every run behaved, including the ones that found nothing, failed or were skipped. This is the search an engineer uses to confirm a detection is healthy:</p>
+<pre class="code"><code>index=_internal sourcetype=scheduler savedsearch_name="AG - Web Server Executing Commands (manual)"
+| table _time status result_count alert_actions suppressed run_time</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w1-05-scheduler-proof.png" alt="Scheduler log search showing a successful run with result_count 1, suppressed 0 and run time of about 9.7 seconds." loading="lazy"><figcaption>The run that fired: <code>status=success</code>, <code>result_count=1</code>, not suppressed.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>What it tells you</th></tr></thead><tbody>
+<tr><td><code>status</code></td><td><code>success</code>, <code>skipped</code> (no scheduler slot available) or a failure. Skipped runs are silent gaps in coverage.</td></tr>
+<tr><td><code>result_count</code></td><td>How many results the run produced.</td></tr>
+<tr><td><code>suppressed</code></td><td><code>1</code> when throttling held the alert back.</td></tr>
+<tr><td><code>run_time</code></td><td>Seconds the search took; a first indicator of search cost.</td></tr>
+</tbody></table></div>
+<p><em>Add to Triggered Alerts</em> is alert <strong>tracking</strong>, not an alert action, so <code>alert_actions</code> stays empty for an alert that only tracks. Judge "fired" from <code>result_count</code> and <code>suppressed</code>.</p>
+
+<h2 id="throttle">6. Prove throttling works</h2>
+<p>The attack was run a second time within 15 minutes. The next scheduled run matched again, but the scheduler recorded <code>suppressed=1</code> and no new triggered alert was created:</p>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w1-06-throttle-proof.png" alt="Scheduler log showing two successful runs; the second run at 13:30 has result_count 1 and suppressed 1." loading="lazy"><figcaption>Second run: a result, but suppressed by the 15-minute per-host throttle.</figcaption></figure>
+<p>Few write-ups show this, yet it is the setting that decides whether a real attack produces one actionable alert or twelve duplicates in an hour.</p>
+
+<h2 id="conf">7. What the UI actually wrote</h2>
+<p>Splunk Web is a form. When you click <strong>Save</strong>, it writes a stanza to a configuration file. <code>btool</code> shows the effective configuration and, with <code>--debug</code>, the exact file each line comes from:</p>
+<pre class="code"><code>sudo /opt/splunk/bin/splunk btool savedsearches list "AG - Web Server Executing Commands (manual)" --debug --app=search | grep -v "/system/default/"</code></pre>
+<figure class="figure"><img src="/assets/images/splunk/milestone-3/m3-w1-07-btool-output.png" alt="btool output showing the alert stanza stored in /opt/splunk/etc/apps/search/local/savedsearches.conf with schedule, severity, suppression and search settings." loading="lazy"><figcaption>The alert as Splunk stores it: <code>apps/search/local/savedsearches.conf</code>.</figcaption></figure>
+<p>Three things stand out:</p>
+<ul>
+<li><strong>Location.</strong> The alert lives in <code>etc/apps/search/local/savedsearches.conf</code> because it was saved as <em>Shared in App</em> in the Search app. A private alert would be under <code>etc/users/&lt;user&gt;/search/local/</code>.</li>
+<li><strong>Every dialog field maps to one key:</strong> <code>cron_schedule</code>, <code>dispatch.earliest_time</code>, <code>alert.digest_mode = 0</code> (for each result), <code>alert.suppress.fields = host</code>, <code>alert.suppress.period = 15m</code>, <code>alert.severity = 5</code> (Critical).</li>
+<li><strong>The UI also writes keys you never chose.</strong> Lines such as <code>action.notable.param.verbose</code>, <code>action.risk.param.verbose</code> and <code>action.threat_add.param.verbose</code> are defaults added by Enterprise Security apps installed on this instance.</li>
+</ul>
+<p>This is the bridge to the next two parts: everything a reviewer needs to know about this detection is a block of plain text. Once that is clear, the natural next step is to write that text deliberately instead of letting a form generate it.</p>
+
+<h2 id="limits">8. Where the manual approach stops</h2>
+<p>Building one detection by hand is the right way to learn the platform, and it is still useful for a quick one-off. It does not scale:</p>
+<div class="table-wrap"><table><thead><tr><th>Concern</th><th>Manual alert</th></tr></thead><tbody>
+<tr><td>Peer review before it goes live</td><td>None</td></tr>
+<tr><td>Change history</td><td>None; the file is overwritten on every save</td></tr>
+<tr><td>Testing</td><td>By hand, if someone remembers</td></tr>
+<tr><td>Same detection on another search head</td><td>Rebuild it by clicking again</td></tr>
+<tr><td>Rollback after a bad edit</td><td>From memory</td></tr>
+</tbody></table></div>
+<p><strong>Part 2</strong> packages the same logic, together with nine other detections, as a versioned Splunk app built from plain <code>.spl</code> files, installed the same way every time.</p>
+<h3>Checklist</h3>
+<ul>
+<li>Test the search on real data first and add legitimate activity to the baseline.</li>
+<li>Schedule with an indexing offset and an overlapping window (<code>-6m@m</code> to <code>-1m@m</code>).</li>
+<li>Trigger per result and throttle per entity.</li>
+<li>Prove behaviour from <code>_internal</code> scheduler logs, not only from the Triggered Alerts page.</li>
+<li>Know where the alert is stored and use <code>btool --debug</code> to see what Splunk actually runs.</li>
+</ul>
+
+<div class="contact-hook">
+<span class="hook-kicker">Discuss detection engineering</span>
+<p class="hook-title">Building or tuning detections in Splunk?</p>
+<p>Connect to discuss detection design, alert tuning and SIEM engineering workflows.</p>
+<div class="contact-links">
+<a href="mailto:as.ga2019@gmail.com?subject=Splunk%20Detection%20Engineering"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm10 8.2L21.2 6H2.8L12 12.2Zm0 2.4L2 8v10h20V8l-10 6.6Z"/></svg>Email me ↗</a>
+<a href="https://www.linkedin.com/in/1elrawy/" target="_blank" rel="noopener noreferrer"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.44-2.13 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z"/></svg>LinkedIn ↗</a>
+</div>
+</div>
+</article>
+</div>
+<footer class="footer"><div class="wrap footerinner"><span>© 2026 Ashraf Gamal · All rights reserved.</span><a href="/articles.html">Back to the article library ↑</a></div><span class="site-visits" id="site-visits" aria-label="Total site visits"><span class="site-visits-label">SITE VISITS</span><span class="site-visits-widget" id="site-visits-widget" aria-live="polite"><span id="site-visits-counter" class="site-visits-number">—</span></span></span>
+<small class="footer-credit">Analytics powered by <a href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">GoatCounter</a></small></footer>
+<script src="/assets/js/terminal-design.v2.js?v=b4ab5178cb38"></script>
+</body>
+</html>
