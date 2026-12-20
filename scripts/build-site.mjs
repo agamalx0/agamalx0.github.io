@@ -9,6 +9,7 @@ const write = (p,s) => writeFile(path.join(root,p),s);
 const origin = 'https://agamalx0.github.io';
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const decode = s => s.replace(/&(amp|lt|gt|quot|#39|#x27);/g,(_,c)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'",'#x27':"'"}[c]));
+const firstImage = html => [...html.slice(html.indexOf('<body')).matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/g)].map(m=>decode(m[1])).find(src=>/^\/(?!\/).+\.(?:png|jpe?g)$/i.test(src));
 const notes = JSON.parse(await read('notes.json'));
 if(new Set(notes.map(n=>n.url)).size !== notes.length) throw Error('Duplicate note URLs');
 for(const n of notes){
@@ -46,9 +47,11 @@ for(const p of [...pages,'templates/article-template.html']){
   const description = decode(html.match(/<meta name="description" content="([^"]*)"/)?.[1] || 'SOC engineering and technical notes by Ashraf Gamal.');
   const url = origin+(p==='index.html'?'/':'/'+p);
   const note = notes.find(n=>n.url==='/'+p);
-  // Optional per-article social preview: set "image" (a site path like /assets/images/x.png) in notes.json.
-  const image = origin+(note?.image ? encodeURI(note.image) : '/ashraf-avatar.jpg');
-  const imageAlt = note?.image ? note.title : 'Ashraf Gamal';
+  // Social preview: "image" in notes.json if set, else the article's first PNG/JPG, else the avatar.
+  // SVG and WebP are skipped because link previews do not reliably support them.
+  const preview = note && (note.image ? encodeURI(note.image) : firstImage(html));
+  const image = origin+(preview || '/ashraf-avatar.jpg');
+  const imageAlt = preview ? note.title : 'Ashraf Gamal';
   const meta = [
     '<!-- BEGIN GENERATED METADATA -->',
     '<link rel="icon" type="image/svg+xml" href="/favicon.svg">',

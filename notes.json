@@ -7,7 +7,8 @@
     "url": "/articles/splunk-soar-installation-oracle-linux-9.html",
     "date": "20 December 2026",
     "dateISO": "2026-12-20",
-    "readingTime": "9 min read"
+    "readingTime": "9 min read",
+    "image": "/assets/images/previews/splunk-soar-installation.png"
   },
   {
     "title": "Splunk Detection Engineering, Part 3: A Detection-as-Code Pipeline",
@@ -222,7 +223,8 @@
     "url": "/articles/wazuh-distributed-architecture.html",
     "date": "12 October 2026",
     "dateISO": "2026-10-12",
-    "readingTime": "8 min read"
+    "readingTime": "8 min read",
+    "image": "/assets/images/previews/wazuh-distributed-architecture.png"
   },
   {
     "title": "Integrating Wazuh SIEM with DFIR-IRIS v2",
@@ -353,7 +355,8 @@
     "url": "/articles/qradar-installation.html",
     "date": "2 October 2026",
     "dateISO": "2026-10-02",
-    "readingTime": "7 min read"
+    "readingTime": "7 min read",
+    "image": "/assets/images/previews/qradar-installation.png"
   },
   {
     "title": "What Is IBM QRadar SIEM?",
