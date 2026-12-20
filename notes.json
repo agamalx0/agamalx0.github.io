@@ -69,7 +69,8 @@
     "url": "/articles/connecting-windows-endpoint-to-wazuh.html",
     "date": "12 November 2026",
     "dateISO": "2026-11-12",
-    "readingTime": "10 min read"
+    "readingTime": "10 min read",
+    "image": "/assets/images/previews/connecting-windows-endpoint-to-wazuh.png"
   },
   {
     "title": "Deploying Wazuh agents on Linux endpoints",
@@ -79,7 +80,8 @@
     "url": "/articles/deploying-wazuh-agents-on-linux-endpoints.html",
     "date": "12 November 2026",
     "dateISO": "2026-11-12",
-    "readingTime": "10 min read"
+    "readingTime": "10 min read",
+    "image": "/assets/images/previews/deploying-wazuh-agents-on-linux-endpoints.png"
   },
   {
     "title": "Fortinet FortiGate Integration with Wazuh",
@@ -89,7 +91,8 @@
     "url": "/articles/fortinet-fortigate-integration-with-wazuh.html",
     "date": "12 November 2026",
     "dateISO": "2026-11-12",
-    "readingTime": "12 min read"
+    "readingTime": "12 min read",
+    "image": "/assets/images/previews/fortinet-fortigate-integration-with-wazuh.png"
   },
   {
     "title": "Deploying Splunk Universal Forwarder on Windows endpoints",
@@ -151,7 +154,8 @@
     "url": "/articles/qradar-app-install-task-stuck.html",
     "date": "19 October 2026",
     "dateISO": "2026-10-19",
-    "readingTime": "6 min read"
+    "readingTime": "6 min read",
+    "image": "/assets/images/previews/qradar-app-install-task-stuck.png"
   },
   {
     "title": "QRadar App Host API Communication Failure",
@@ -181,7 +185,8 @@
     "url": "/articles/qradar-tomcat-cache-ui-troubleshooting.html",
     "date": "17 October 2026",
     "dateISO": "2026-10-17",
-    "readingTime": "5 min read"
+    "readingTime": "5 min read",
+    "image": "/assets/images/previews/qradar-tomcat-cache-ui-troubleshooting.png"
   },
   {
     "title": "QRadar Log Activity Search Failure",
@@ -191,7 +196,8 @@
     "url": "/articles/qradar-ariel-proxy-search-failure.html",
     "date": "17 October 2026",
     "dateISO": "2026-10-17",
-    "readingTime": "5 min read"
+    "readingTime": "5 min read",
+    "image": "/assets/images/previews/qradar-ariel-proxy-search-failure.png"
   },
   {
     "title": "Multi-Tenant Wazuh MSSP Architecture",
@@ -234,7 +240,8 @@
     "url": "/articles/wazuh-dfir-iris-integration.html",
     "date": "12 October 2026",
     "dateISO": "2026-10-12",
-    "readingTime": "12 min read"
+    "readingTime": "12 min read",
+    "image": "/assets/images/previews/wazuh-dfir-iris-integration.png"
   },
   {
     "title": "Cuckoo Sandbox with vSphere & YARA",
@@ -265,7 +272,8 @@
     "url": "/articles/qradar-soar-upgrade-guide.html",
     "date": "12 October 2026",
     "dateISO": "2026-10-12",
-    "readingTime": "7–9 min read"
+    "readingTime": "7–9 min read",
+    "image": "/assets/images/previews/qradar-soar-upgrade-guide.png"
   },
   {
     "title": "Installing n8n for Local Workflow Automation",
@@ -275,7 +283,8 @@
     "url": "/articles/n8n-installation-local-automation.html",
     "date": "12 October 2026",
     "dateISO": "2026-10-12",
-    "readingTime": "6 min read"
+    "readingTime": "6 min read",
+    "image": "/assets/images/previews/n8n-installation-local-automation.png"
   },
   {
     "title": "Testing n8n Webhooks Locally with curl",
@@ -285,7 +294,8 @@
     "url": "/articles/testing-n8n-webhooks-locally-curl.html",
     "date": "12 October 2026",
     "dateISO": "2026-10-12",
-    "readingTime": "5 min read"
+    "readingTime": "5 min read",
+    "image": "/assets/images/previews/testing-n8n-webhooks-locally-curl.png"
   },
   {
     "title": "IBM QRadar Migration Guide",
@@ -295,7 +305,8 @@
     "url": "/articles/qradar-migration-guide.html",
     "date": "11 October 2026",
     "dateISO": "2026-10-11",
-    "readingTime": "12 min read"
+    "readingTime": "12 min read",
+    "image": "/assets/images/previews/qradar-migration-guide.png"
   },
   {
     "title": "IBM QRadar High Availability",
@@ -305,7 +316,8 @@
     "url": "/articles/qradar-high-availability.html",
     "date": "10 October 2026",
     "dateISO": "2026-10-10",
-    "readingTime": "10 min read"
+    "readingTime": "10 min read",
+    "image": "/assets/images/previews/qradar-high-availability.png"
   },
   {
     "title": "IBM QRadar Upgrade Guide",
@@ -315,7 +327,8 @@
     "url": "/articles/qradar-upgrade-guide.html",
     "date": "8 October 2026",
     "dateISO": "2026-10-08",
-    "readingTime": "15–20 min read"
+    "readingTime": "15–20 min read",
+    "image": "/assets/images/previews/qradar-upgrade-guide.png"
   },
   {
     "title": "QRadar Operations Essentials",
@@ -325,7 +338,8 @@
     "url": "/articles/qradar-operations-essentials.html",
     "date": "7 October 2026",
     "dateISO": "2026-10-07",
-    "readingTime": "8 min read"
+    "readingTime": "8 min read",
+    "image": "/assets/images/previews/qradar-operations-essentials.png"
   },
   {
     "title": "QRadar Troubleshooting Checklist",
@@ -335,7 +349,8 @@
     "url": "/articles/qradar-troubleshooting.html",
     "date": "5 October 2026",
     "dateISO": "2026-10-05",
-    "readingTime": "8 min read"
+    "readingTime": "8 min read",
+    "image": "/assets/images/previews/qradar-troubleshooting.png"
   },
   {
     "title": "QRadar Health Check",
