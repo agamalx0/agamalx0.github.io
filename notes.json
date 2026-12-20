@@ -1,5 +1,15 @@
 [
   {
+    "title": "Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9",
+    "topic": "Splunk",
+    "topicKey": "splunk",
+    "summary": "Install Splunk SOAR in unprivileged mode: pre-flight checks, the two-stage installer, the root-user pitfall, verification, hardening and the free Community license.",
+    "url": "/articles/splunk-soar-installation-oracle-linux-9.html",
+    "date": "20 December 2026",
+    "dateISO": "2026-12-20",
+    "readingTime": "9 min read"
+  },
+  {
     "title": "Splunk Detection Engineering, Part 3: A Detection-as-Code Pipeline",
     "topic": "Splunk",
     "topicKey": "splunk",

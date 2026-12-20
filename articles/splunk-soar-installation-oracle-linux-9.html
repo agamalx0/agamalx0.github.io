@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="description" content="Install Splunk SOAR 8.8 on-premises in unprivileged mode on Oracle Linux 9: pre-flight checks, the two-stage installer, the root-user pitfall, verification, hardening and the free Community license.">
+<meta name="keywords" content="Splunk SOAR, SOAR installation, Splunk SOAR on-premises, unprivileged install, Oracle Linux 9, soar-prepare-system, soar-install, Community Edition, security automation">
+<title>Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9 | Ashraf Gamal</title>
+<link rel="canonical" href="https://agamalx0.github.io/articles/splunk-soar-installation-oracle-linux-9.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css?v=087d771ad03b">
+<script defer src="/assets/js/article.v4.js?v=3e03f7c8881e"></script>
+<script defer src="/assets/js/site-visits.v4.js?v=20261101"></script>
+<!-- BEGIN GENERATED METADATA -->
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ashraf Gamal | SOC Engineering">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9 | Ashraf Gamal">
+<meta property="og:description" content="Install Splunk SOAR 8.8 on-premises in unprivileged mode on Oracle Linux 9: pre-flight checks, the two-stage installer, the root-user pitfall, verification, hardening and the free Community license.">
+<meta property="og:url" content="https://agamalx0.github.io/articles/splunk-soar-installation-oracle-linux-9.html">
+<meta property="og:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta property="og:image:alt" content="Ashraf Gamal">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9 | Ashraf Gamal">
+<meta name="twitter:description" content="Install Splunk SOAR 8.8 on-premises in unprivileged mode on Oracle Linux 9: pre-flight checks, the two-stage installer, the root-user pitfall, verification, hardening and the free Community license.">
+<meta name="twitter:image" content="https://agamalx0.github.io/ashraf-avatar.jpg">
+<meta name="twitter:image:alt" content="Ashraf Gamal">
+<meta property="article:modified_time" content="2026-12-20">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9","description":"Install Splunk SOAR 8.8 on-premises in unprivileged mode on Oracle Linux 9: pre-flight checks, the two-stage installer, the root-user pitfall, verification, hardening and the free Community license.","dateModified":"2026-12-20","author":{"@type":"Person","name":"Ashraf Gamal","url":"https://agamalx0.github.io/"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://agamalx0.github.io/articles/splunk-soar-installation-oracle-linux-9.html"},"image":"https://agamalx0.github.io/ashraf-avatar.jpg","inLanguage":"en"}</script>
+<!-- END GENERATED METADATA -->
+</head>
+<body class="article-page">
+<header class="topbar"><nav class="nav wrap"><a class="brand" href="/">AG <span class="gradient">/ Notes</span></a><a class="back" href="/articles.html">← Back to all technical notes</a></nav></header>
+<header class="hero wrap">
+<h1>Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9</h1>
+<p class="lede">A single-instance, unprivileged Splunk SOAR install from a fresh Oracle Linux 9 server to a healthy, hardened console, including the one installer option that silently decides which account SOAR runs as.</p>
+<div class="meta"><span>By Ashraf Gamal</span><span data-article-date>Updated 20 December 2026</span><span class="pill">Splunk SOAR 8.8 · Oracle Linux 9</span><span data-reading-time>Approx. 9 min read</span></div>
+</header>
+<div class="wrap layout">
+<aside class="toc"><strong>In this guide</strong>
+<a href="#what">1. What Splunk SOAR is</a>
+<a href="#requirements">2. Requirements</a>
+<a href="#preflight">3. Pre-flight checks</a>
+<a href="#download">4. Download the installer</a>
+<a href="#prepare">5. Stage 1: prepare the system</a>
+<a href="#install">6. Stage 2: install</a>
+<a href="#verify">7. Verify the services</a>
+<a href="#harden">8. First login and hardening</a>
+<a href="#troubleshooting">9. Troubleshooting</a>
+<a href="#next">10. Next steps</a>
+<a href="#references">11. Official references</a>
+</aside>
+<article class="content">
+<div class="callout"><strong>Scope</strong><p>This guide starts on a freshly installed, minimal Oracle Linux 9 server and ends at a working, hardened Splunk SOAR web console. It installs SOAR 8.8 as a single instance in <em>unprivileged</em> mode, where every SOAR service runs as one ordinary Linux account instead of root. Example values used throughout: host <code>soar.lab.local</code>, IP <code>192.168.100.226</code>, install directory <code>/opt/soar</code>. Replace them with your own.</p></div>
+
+<h2 id="what">1. What Splunk SOAR is</h2>
+<p>Splunk SOAR (Security Orchestration, Automation and Response, formerly Splunk Phantom) is the automation and case-management layer that sits next to a SIEM. Alerts arrive as <em>events</em> (containers holding artifacts such as IPs, hashes and users). <em>Playbooks</em> then run <em>actions</em> through connector apps: enrich an indicator, open a ticket, block an IP on a firewall or disable an account, either automatically or after an analyst approves.</p>
+<p>The on-premises edition has a free Community license, which makes it practical for labs, proofs of concept and learning playbook development.</p>
+
+<h2 id="requirements">2. Requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Requirement (SOAR 8.8)</th><th>Used in this guide</th></tr></thead><tbody>
+<tr><td>Operating system</td><td>RHEL 8.10+ or 9.7+, Oracle Linux 8.10+ or 9.7+, Amazon Linux 2023</td><td>Oracle Linux 9.9, Minimal Install</td></tr>
+<tr><td>CPU</td><td>At least 4 cores for evaluation</td><td>4 vCPU</td></tr>
+<tr><td>Memory</td><td>8 GB minimum, 16 GB recommended for evaluation</td><td>16 GB</td></tr>
+<tr><td>Disk</td><td>Plan generously; older evaluation guidance asked for 500 GB</td><td>200 GB, thin-provisioned</td></tr>
+<tr><td>Containers</td><td>Not supported: no Docker or Podman</td><td>Dedicated VM</td></tr>
+</tbody></table></div>
+<p><strong>Why not Ubuntu?</strong> Ubuntu is not a supported platform. The installer depends on RHEL-family packages, so the practical choices are RHEL (free for individuals through the Red Hat Developer subscription) or Oracle Linux, which is binary-compatible with RHEL and needs no account at all. This guide uses Oracle Linux 9.</p>
+<p><strong>Community license.</strong> A fresh install runs the free Community Edition automatically: 100 licensed actions per day and one tenant. Playbook actions, prompts and manual actions run from the UI all count toward the daily limit.</p>
+
+<h2 id="preflight">3. Pre-flight checks</h2>
+<p>Do all of these as root (or with <code>sudo</code>) before touching the installer. Most failed SOAR installs trace back to one of them.</p>
+<h3>Update the OS to the latest minor release</h3>
+<p>An Oracle Linux 9.4 ISO is fine: one update moves it to the latest 9.x, which must be 9.7 or newer.</p>
+<pre class="code"><code>sudo dnf -y update
+sudo reboot</code></pre>
+<h3>Confirm version and resources</h3>
+<pre class="code"><code>cat /etc/oracle-release; nproc; free -g; df -h /</code></pre>
+<figure class="figure"><a href="/assets/images/splunk-soar/install/soar-01-os-check.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/install/soar-01-os-check.png" alt="Terminal output: Oracle Linux Server release 9.9, 4 CPUs, 15 GB memory, 7 GB swap and 183 GB free on the root filesystem." loading="lazy"></a><figcaption>Oracle Linux 9.9, 4 cores, 16 GB RAM and 183 GB free on <code>/</code>: above the evaluation minimums.</figcaption></figure>
+<h3>Time sync, firewall, SELinux and locale</h3>
+<pre class="code"><code>sudo dnf -y install chrony firewalld tar wget tmux open-vm-tools
+sudo systemctl enable --now chronyd firewalld
+timedatectl | grep synchronized          # System clock synchronized: yes
+systemctl is-active firewalld            # active  (the installer needs it running)
+getenforce                               # Enforcing is fine; leave SELinux on
+sudo localectl set-locale LANG=en_US.UTF-8
+sudo localectl set-keymap us</code></pre>
+<h3>DNS and hostname</h3>
+<pre class="code"><code>sudo hostnamectl set-hostname soar.lab.local
+echo "192.168.100.226 soar.lab.local soar" | sudo tee -a /etc/hosts
+getent hosts yum.oracle.com              # must resolve, or dnf will hang</code></pre>
+<p>Take a VM snapshot now. If anything later goes wrong, rolling back to a clean, prepared OS takes seconds.</p>
+
+<h2 id="download">4. Download the installer</h2>
+<p>Sign in on the Splunk SOAR free-trial download page and choose <strong>Splunk SOAR On-premises Unprivileged</strong>, matching your OS family. Use <strong>Copy wget link</strong> to download straight onto the server. The package is roughly 2 GB.</p>
+<pre class="code"><code>mkdir -p /tmp/soar &amp;&amp; cd /tmp/soar
+wget -O splunk_soar-unpriv.tgz "&lt;wget link from the download page&gt;"
+tar -xzf splunk_soar-unpriv.tgz
+cd splunk-soar</code></pre>
+<p>Extract into a world-readable location such as <code>/tmp/soar</code>, not <code>/root</code>. The second stage runs as the SOAR service account, which cannot read anything under root's home directory.</p>
+
+<h2 id="prepare">5. Stage 1: prepare the system</h2>
+<p>Installation is split into two scripts. <code>soar-prepare-system</code> runs with root privileges and changes the operating system. <code>soar-install</code> runs as the unprivileged account and installs SOAR itself.</p>
+<pre class="code"><code>sudo ./soar-prepare-system \
+  --splunk-soar-user phantom \
+  --splunk-soar-home /opt/soar \
+  --https-port 8443 \
+  --enable-linger</code></pre>
+<div class="callout warning"><strong>Pitfall: always pass <code>--splunk-soar-user</code></strong><p>Without it, the script assumes the account that launched it is the SOAR user. Logged in directly as root, it printed <code>Checking if user 'root' exists</code> and silently skipped creating a service account, which defeats the point of an unprivileged install and blocks stage 2. Running <code>./soar-prepare-system --help</code> shows the option; re-running with <code>--splunk-soar-user phantom</code> fixed it. Steps that were already complete are skipped on the second run.</p></div>
+<p>The script asks before each step. Answer <strong>Y</strong> to all of them on a single-instance install. What each one does:</p>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>What it changes</th></tr></thead><tbody>
+<tr><td>Prerequisite RPMs</td><td>Installs the OS packages SOAR depends on</td></tr>
+<tr><td>GlusterFS packages</td><td>Installs the GlusterFS client from the CentOS Storage SIG; only needed for clusters, harmless on one node</td></tr>
+<tr><td>Chronyd, sysstat</td><td>Enables time sync and system statistics</td></tr>
+<tr><td>Basic firewall</td><td>Opens ports 22, 80, 443, 8300–8302, 4369, 5671, 25672, 15672 and 5121 in firewalld</td></tr>
+<tr><td>Port forward</td><td>Forwards 443 to 8443, so users can browse to plain <code>https://&lt;host&gt;</code> while the service account binds a non-privileged port</td></tr>
+<tr><td>Create user</td><td>Creates <code>phantom</code> and asks you to set its password</td></tr>
+<tr><td>System limits</td><td>Raises file-descriptor and process limits in <code>/etc/security/limits.d/25-phantom-limits.conf</code></td></tr>
+<tr><td>Linger</td><td>Keeps the user's services and shared memory alive after the account logs out</td></tr>
+</tbody></table></div>
+<p>Confirm the result before moving on:</p>
+<pre class="code"><code>id phantom
+sudo mkdir -p /opt/soar &amp;&amp; sudo chown phantom:phantom /opt/soar
+ls -ld /opt/soar                          # owner must be phantom
+sudo chown -R phantom:phantom /tmp/soar
+loginctl show-user phantom | grep Linger  # Linger=yes</code></pre>
+
+<h2 id="install">6. Stage 2: install as the service account</h2>
+<p>Switch to <code>phantom</code> and run the installer inside <code>tmux</code>. It needs an attached terminal until it finishes, and a dropped SSH session would otherwise kill it halfway.</p>
+<pre class="code"><code>su - phantom                 # as root
+tmux new -s soar
+cd /tmp/soar/splunk-soar
+./soar-install --splunk-soar-home /opt/soar --https-port 8443
+# confirm the path and port, then answer y
+# if SSH drops: su - phantom; tmux attach -t soar</code></pre>
+<p>The installer works through a long list of named stages: database, services, bundled apps and search indexes. Allow 30–60 minutes. It ends with:</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/install/soar-02-install-complete.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/install/soar-02-install-complete.png" alt="End of the soar-install output running as the phantom user in tmux, finishing with Completed install of Splunk SOAR 8.8.0.282." loading="lazy"></a><figcaption><code>Completed install of Splunk SOAR 8.8.0.282!</code>, run as <code>phantom</code>, not root.</figcaption></figure>
+<p>When it is done, remove the extracted installer (about 2 GB) and take a second snapshot, for example <code>SOAR-8.8-fresh-install</code>.</p>
+<pre class="code"><code>exit; exit                       # leave tmux and the phantom shell
+sudo rm -rf /tmp/soar</code></pre>
+
+<h2 id="verify">7. Verify the services</h2>
+<pre class="code"><code>sudo firewall-cmd --list-all            # ports above plus forward-ports 443 -&gt; 8443
+sudo ss -tlnp | grep -E ':(443|8443) '   # nginx listening on 8443</code></pre>
+<p>Open <code>https://192.168.100.226</code> in a browser and accept the self-signed certificate. Replace it with a trusted certificate before any production use.</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/install/soar-03-login.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/install/soar-03-login.png" alt="The Splunk SOAR web login page with username and password fields." loading="lazy"></a><figcaption>The SOAR console answers on port 443 through the forward to 8443.</figcaption></figure>
+<p>Sign in with the built-in local administrator, <code>soar_local_admin</code>. Its initial password on a fresh install is <code>password</code>. The checks below confirm the platform is healthy.</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/install/soar-06-system-health.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/install/soar-06-system-health.png" alt="Administration, System Health page showing memory, swap, load average and disk usage, with INGESTD, DECIDED, WORKFLOWD, NGINX, UWSGI and POSTGRES all in RUNNING state." loading="lazy"></a><figcaption><strong>Administration → System Health</strong>: all six core services running.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Service</th><th>Role</th></tr></thead><tbody>
+<tr><td>INGESTD</td><td>Ingestion of new events from connectors</td></tr>
+<tr><td>DECIDED</td><td>The decision engine that dispatches playbooks and actions</td></tr>
+<tr><td>WORKFLOWD</td><td>Workflow and task processing</td></tr>
+<tr><td>NGINX, UWSGI</td><td>Web front end and the Python application server behind it</td></tr>
+<tr><td>POSTGRES</td><td>The SOAR database, running in the <code>phantom</code> user space</td></tr>
+</tbody></table></div>
+<p>To stop or start everything from the command line, run as <code>phantom</code>: <code>/opt/soar/bin/stop_phantom.sh</code> and <code>/opt/soar/bin/start_phantom.sh</code>.</p>
+
+<h2 id="harden">8. First login and post-install hardening</h2>
+<ol>
+<li><strong>Change the default password.</strong> User menu (top right) → <strong>Account Settings</strong> → <strong>Change Password</strong>.</li>
+<li><strong>Create a named administrator</strong> under <strong>Administration → User Management → Users</strong>, and use it day to day. Keep <code>soar_local_admin</code> as a break-glass account.</li>
+<li><strong>Set the company details and base URL</strong> under <strong>Administration → Company Settings → Info</strong>. The base URL is what SOAR puts into links in notifications and in anything that points back to it, so set it to the address users actually browse to. Set <strong>System Time Zone</strong> here too if you do not want timestamps in UTC.</li>
+</ol>
+<figure class="figure"><a href="/assets/images/splunk-soar/install/soar-05-company-settings.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/install/soar-05-company-settings.png" alt="Company Settings Info page with company name, IT contact (blurred), instance name splunk-soar-onprem, system time zone UTC and base URL https://192.168.100.226." loading="lazy"></a><figcaption>Company Settings → Info: instance name and base URL set. The top bar confirms version 8.8.0.282.</figcaption></figure>
+<ol start="4">
+<li><strong>Check the license</strong> under <strong>Administration → Company Settings → License</strong>.</li>
+</ol>
+<figure class="figure"><a href="/assets/images/splunk-soar/install/soar-04-license.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/install/soar-04-license.png" alt="License page stating No valid license found. Using Free Community Edition, with seat count unlimited, action count 0 out of 100 used, event usage unlimited and tenant count 0 out of 1 used." loading="lazy"></a><figcaption>Community Edition active: 0 of 100 daily actions used, one tenant.</figcaption></figure>
+
+<h2 id="troubleshooting">9. Troubleshooting</h2>
+<h3>dnf hangs at 0 B/s on "BaseOS Latest"</h3>
+<p><strong>Cause:</strong> the server reaches the internet but cannot resolve names. In this install, DNS servers had been typed into the installer's <em>Search domains</em> field, leaving only a router that does not answer DNS. <code>ping 8.8.8.8</code> worked while <code>ping yum.oracle.com</code> failed, which isolates the fault to DNS.</p>
+<pre class="code"><code>nmcli con show                                   # find the connection, e.g. ens192
+sudo nmcli con mod ens192 ipv4.dns "8.8.8.8 1.1.1.1" ipv4.dns-search "lab.local" ipv4.ignore-auto-dns yes
+sudo nmcli con up ens192
+cat /etc/resolv.conf</code></pre>
+<h3>"Failed to find a suitable stage1 device: EFI System Partition…"</h3>
+<p><strong>Cause:</strong> the VM boots with UEFI firmware and the manual partition layout has no EFI System Partition. Add <code>/boot/efi</code>, 600 MiB, as a <em>standard partition</em> with the <em>EFI System Partition</em> file system. Shrink <code>/</code> slightly first if the disk is fully allocated.</p>
+<h3>Oracle Linux 9 is missing from the hypervisor's guest OS list</h3>
+<p>Older hypervisors such as VMware ESXi 6.7 only list Oracle Linux and RHEL up to version 8. Choose <strong>Oracle Linux 8 (64-bit)</strong> as the guest profile; Oracle Linux 9 runs normally under it with VMXNET3, PVSCSI and <code>open-vm-tools</code>. EL9 also needs an x86-64-v2 capable CPU; if the installer kernel panics right after boot, the host CPU is too old and Oracle Linux 8.10 is the fallback.</p>
+<h3>Prepare step picked "root" as the SOAR user</h3>
+<p>See the pitfall in section 5: re-run <code>soar-prepare-system</code> with <code>--splunk-soar-user phantom</code>.</p>
+
+<h2 id="next">10. Next steps</h2>
+<ul>
+<li>Connect a SIEM. For Splunk, install the <em>Splunk App for SOAR Export</em> on the search head to forward notable events, and the <em>Splunk</em> connector in SOAR so playbooks can run searches back.</li>
+<li>Install connector apps for the tools you will automate, such as firewalls, EDR, threat intelligence and ticketing.</li>
+<li>Build a first playbook in the visual editor: enrich, decide, then act after a prompt.</li>
+<li>Back up SOAR regularly, and keep within the Community limits by closing test events.</li>
+</ul>
+
+<h2 id="references">11. Official references</h2>
+<ul>
+<li><a href="https://www.splunk.com/en_us/download/soar-free-trial.html" target="_blank" rel="noopener noreferrer">Splunk SOAR free trial and Community Edition download</a></li>
+<li><a href="https://help.splunk.com/en/splunk-soar/soar-on-premises/install-and-upgrade-soar-on-premises/8.8.0/system-requirements/general-system-requirements" target="_blank" rel="noopener noreferrer">Splunk SOAR (On-premises) 8.8 general system requirements</a></li>
+<li><a href="https://help.splunk.com/en/splunk-soar/soar-on-premises/install-and-upgrade-soar-on-premises/8.8.0/install-splunk-soar-on-premises" target="_blank" rel="noopener noreferrer">Install Splunk SOAR (On-premises) as an unprivileged user (8.8)</a></li>
+<li><a href="https://help.splunk.com/en/splunk-soar/soar-on-premises/administer-soar-on-premises/8.7.0/configure-your-companys-settings-in-splunk-soar-on-premises/obtain-and-configure-a-splunk-soar-on-premises-license" target="_blank" rel="noopener noreferrer">Obtain and configure a Splunk SOAR (On-premises) license</a></li>
+</ul>
+<p class="note">Supported operating systems, package names and license terms change between releases. Check them against the documentation for the exact SOAR version you install. This guide describes a lab installation and does not replace vendor documentation or a production design review.</p>
+
+<div class="contact-hook">
+<span class="hook-kicker">Discuss SOAR engineering</span>
+<p class="hook-title">Planning a SOAR deployment?</p>
+<p>Connect to discuss Splunk SOAR, QRadar SOAR and n8n automation, playbook design and SIEM-to-SOAR integration.</p>
+<div class="contact-links">
+<a href="mailto:as.ga2019@gmail.com?subject=Splunk%20Detection%20Engineering"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm10 8.2L21.2 6H2.8L12 12.2Zm0 2.4L2 8v10h20V8l-10 6.6Z"/></svg>Email me ↗</a>
+<a href="https://www.linkedin.com/in/1elrawy/" target="_blank" rel="noopener noreferrer"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.44-2.13 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z"/></svg>LinkedIn ↗</a>
+</div>
+</div>
+</article>
+</div>
+<footer class="footer"><div class="wrap footerinner"><span>© 2027 Ashraf Gamal · All rights reserved.</span><a href="/articles.html">Back to the article library ↑</a></div><span class="site-visits" id="site-visits" aria-label="Total site visits"><span class="site-visits-label">SITE VISITS</span><span class="site-visits-widget" id="site-visits-widget" aria-live="polite"><span id="site-visits-counter" class="site-visits-number">—</span></span></span>
+<small class="footer-credit">Analytics powered by <a href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">GoatCounter</a></small></footer>
+<script src="/assets/js/terminal-design.v2.js?v=b4ab5178cb38"></script>
+</body>
+</html>
