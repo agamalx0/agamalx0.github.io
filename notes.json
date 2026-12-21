@@ -1,5 +1,15 @@
 [
   {
+    "title": "Connect Splunk and Splunk SOAR on the Community License",
+    "topic": "Splunk",
+    "topicKey": "splunk",
+    "summary": "Send Splunk alerts to on-premises SOAR, search Splunk back from playbooks, and build a first human-in-the-loop playbook on the free Community Edition.",
+    "url": "/articles/splunk-soar-splunk-integration-community-license.html",
+    "date": "21 December 2026",
+    "dateISO": "2026-12-21",
+    "readingTime": "12 min read"
+  },
+  {
     "title": "Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9",
     "topic": "Splunk",
     "topicKey": "splunk",

@@ -196,7 +196,7 @@ ps -ef | grep -E "celery|websocket" | grep -v grep      # workers should be runn
 
 <h2 id="next">10. Next steps</h2>
 <ul>
-<li>Connect a SIEM. For Splunk, install the <em>Splunk App for SOAR Export</em> on the search head to forward notable events, and the <em>Splunk</em> connector in SOAR so playbooks can run searches back.</li>
+<li>Connect a SIEM. For Splunk, follow the companion guide <a href="/articles/splunk-soar-splunk-integration-community-license.html">Connect Splunk and Splunk SOAR on the Community License</a>: alerts into SOAR with the <em>Splunk App for SOAR Export</em>, searches back with the <em>Splunk</em> connector, and a first playbook with an analyst prompt.</li>
 <li>Install connector apps for the tools you will automate, such as firewalls, EDR, threat intelligence and ticketing.</li>
 <li>Build a first playbook in the visual editor: enrich, decide, then act after a prompt.</li>
 <li>Back up SOAR regularly, and keep within the Community limits by closing test events.</li>
