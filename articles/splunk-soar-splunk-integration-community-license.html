@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="description" content="Send Splunk alerts to on-premises Splunk SOAR, search Splunk back from playbooks, and build a first human-in-the-loop playbook, all on the free Community Edition and without ES pairing.">
+<meta name="keywords" content="Splunk SOAR, Splunk App for SOAR Export, Send to SOAR, SOAR playbook, Splunk connector, Community Edition, prompt, security automation, SIEM SOAR integration">
+<title>Connect Splunk and Splunk SOAR on the Community License | Ashraf Gamal</title>
+<link rel="canonical" href="https://agamalx0.github.io/articles/splunk-soar-splunk-integration-community-license.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css?v=087d771ad03b">
+<script defer src="/assets/js/article.v4.js?v=3e03f7c8881e"></script>
+<script defer src="/assets/js/site-visits.v4.js?v=20261101"></script>
+<!-- BEGIN GENERATED METADATA -->
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ashraf Gamal | SOC Engineering">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Connect Splunk and Splunk SOAR on the Community License | Ashraf Gamal">
+<meta property="og:description" content="Send Splunk alerts to on-premises Splunk SOAR, search Splunk back from playbooks, and build a first human-in-the-loop playbook, all on the free Community Edition and without ES pairing.">
+<meta property="og:url" content="https://agamalx0.github.io/articles/splunk-soar-splunk-integration-community-license.html">
+<meta property="og:image" content="https://agamalx0.github.io/assets/images/splunk-soar/integration/soar-int-01-automation-user.png">
+<meta property="og:image:alt" content="Connect Splunk and Splunk SOAR on the Community License">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Connect Splunk and Splunk SOAR on the Community License | Ashraf Gamal">
+<meta name="twitter:description" content="Send Splunk alerts to on-premises Splunk SOAR, search Splunk back from playbooks, and build a first human-in-the-loop playbook, all on the free Community Edition and without ES pairing.">
+<meta name="twitter:image" content="https://agamalx0.github.io/assets/images/splunk-soar/integration/soar-int-01-automation-user.png">
+<meta name="twitter:image:alt" content="Connect Splunk and Splunk SOAR on the Community License">
+<meta property="article:modified_time" content="2026-12-21">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Connect Splunk and Splunk SOAR on the Community License","description":"Send Splunk alerts to on-premises Splunk SOAR, search Splunk back from playbooks, and build a first human-in-the-loop playbook, all on the free Community Edition and without ES pairing.","dateModified":"2026-12-21","author":{"@type":"Person","name":"Ashraf Gamal","url":"https://agamalx0.github.io/"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://agamalx0.github.io/articles/splunk-soar-splunk-integration-community-license.html"},"image":"https://agamalx0.github.io/assets/images/splunk-soar/integration/soar-int-01-automation-user.png","inLanguage":"en"}</script>
+<!-- END GENERATED METADATA -->
+</head>
+<body class="article-page">
+<header class="topbar"><nav class="nav wrap"><a class="brand" href="/">AG <span class="gradient">/ Notes</span></a><a class="back" href="/articles.html">← Back to all technical notes</a></nav></header>
+<header class="hero wrap">
+<h1>Connect Splunk and Splunk SOAR on the Community License</h1>
+<p class="lede">Alert in Splunk, event in SOAR, investigation back in Splunk and a decision by an analyst: the full loop on free licenses, including the four failed playbook runs it took to get there.</p>
+<div class="meta"><span>By Ashraf Gamal</span><span data-article-date>Updated 21 December 2026</span><span class="pill">Splunk SOAR 8.8 · Splunk 10.6</span><span data-reading-time>Approx. 12 min read</span></div>
+</header>
+<div class="wrap layout">
+<aside class="toc"><strong>In this guide</strong>
+<a href="#goal">1. What we are building</a>
+<a href="#versions">2. Versions and network</a>
+<a href="#automation-user">3. SOAR automation account</a>
+<a href="#export-app">4. Export app and certificate trust</a>
+<a href="#alert">5. Detection and Send to SOAR</a>
+<a href="#event">6. The event arrives</a>
+<a href="#connector">7. SOAR → Splunk connector</a>
+<a href="#playbook">8. The playbook</a>
+<a href="#debugging">9. What broke while building it</a>
+<a href="#live">10. The live run</a>
+<a href="#production">11. Before production</a>
+<a href="#references">12. Official references</a>
+</aside>
+<article class="content">
+<div class="callout"><strong>Scope</strong><p>This guide connects Splunk Enterprise and an on-premises Splunk SOAR in both directions using only free components, then builds a first playbook that investigates in Splunk and waits for an analyst's decision. It continues from <a href="/articles/splunk-soar-installation-oracle-linux-9.html">Install Splunk SOAR 8.8 On-Premises on Oracle Linux 9</a>. Example values: Splunk <code>192.168.100.223</code>, SOAR <code>192.168.100.226</code>, a DVWA test web server called <code>dvwa</code>.</p></div>
+
+<h2 id="goal">1. What we are building</h2>
+<pre class="code"><code>DVWA attack ─▶ Splunk alert ──(Send to SOAR, HTTPS 443)──▶ SOAR event + artifacts
+                                                                │
+                         Splunk ◀──(run query, REST 8089)──── playbook
+                                                                │
+                                         note ─▶ analyst prompt ─▶ Yes: open, high severity
+                                                                  No:  close as benign</code></pre>
+<p><strong>Why not the "Pair with SOAR" button in Enterprise Security 8?</strong> ES 8 has a built-in pairing wizard, but for on-premises SOAR it requires a valid SOAR license that is <em>not</em> the Community license. On the free Community Edition the classic route still works: the <em>Splunk App for SOAR Export</em> pushes alerts to SOAR, and the <em>Splunk</em> connector app in SOAR searches back. Neither needs Enterprise Security at all.</p>
+
+<h2 id="versions">2. Versions and network</h2>
+<div class="table-wrap"><table><thead><tr><th>Component</th><th>Version used</th><th>Where</th></tr></thead><tbody>
+<tr><td>Splunk Enterprise</td><td>10.6.1 (ES 8.8.0 installed, not required)</td><td>192.168.100.223</td></tr>
+<tr><td>Splunk SOAR (On-premises), Community Edition</td><td>8.8.0.282</td><td>192.168.100.226</td></tr>
+<tr><td>Splunk App for SOAR Export (Splunkbase 3411)</td><td>8.9.0</td><td>On Splunk</td></tr>
+<tr><td>Splunk connector app</td><td>4.0.10</td><td>In SOAR</td></tr>
+</tbody></table></div>
+<p>Splunk calls SOAR's REST API on <strong>443</strong>; SOAR calls Splunk's management port on <strong>8089</strong>. Check both before configuring anything. A <code>401</code> means "reachable, authentication needed", which is exactly what you want at this point.</p>
+<pre class="code"><code># on Splunk
+curl -sk -o /dev/null -w "%{http_code}\n" https://192.168.100.226/rest/version          # 401
+# on SOAR
+curl -sk -o /dev/null -w "%{http_code}\n" https://192.168.100.223:8089/services        # 401</code></pre>
+
+<h2 id="automation-user">3. SOAR: an automation account for Splunk</h2>
+<p>In <strong>Administration → User Management → Users → + User</strong>, choose <strong>User type: Automation</strong> <em>before</em> filling the form. A <em>Local</em> user is a person with a password, and the type cannot be changed later. Automation users get an API token instead, plus two fields that matter here:</p>
+<ul>
+<li><strong>Allowed IPs</strong>: only the Splunk server may use this token.</li>
+<li><strong>Default label</strong>: a new label <code>splunk</code>. Playbooks select events by label, so a dedicated label keeps Splunk-driven automation apart from everything else.</li>
+</ul>
+<p>Give it the <strong>Automation</strong> and <strong>Observer</strong> roles. Without Observer, the Splunk app connects but warns <em>"Severities were not synced. User needs 'observer' role in SOAR."</em>, and its severity drop-down stays empty.</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-01-automation-user.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-01-automation-user.png" alt="SOAR Edit User form for splunk_export: user type Automation, allowed IP 192.168.100.223, default label splunk, the masked ph-auth-token and server URL, and roles Observer and Automation." loading="lazy"></a><figcaption>An IP-restricted automation user. The <code>ph-auth-token</code> is what Splunk will present; never put it in a screenshot unmasked.</figcaption></figure>
+
+<h2 id="export-app">4. Splunk: the SOAR Export app and certificate trust</h2>
+<p>Install <strong>Splunk App for SOAR Export</strong> from <strong>Apps → Find More Apps</strong>, open it, and add a server under <strong>Configurations</strong>. The first attempt in this lab failed with:</p>
+<pre class="code"><code>There was an error adding the server configuration.
+On SOAR: Verify server's 'Allowed IPs' and authorization configuration.
+Could not communicate with user "" on SOAR server "https://192.168.100.226".</code></pre>
+<p>The message blames IPs and tokens, but the cause was different. Comparing the same API call with and without certificate checking isolates it in seconds:</p>
+<pre class="code"><code>read -rsp "token: " T; echo
+curl -sk -o /dev/null -w "no cert check: %{http_code}\n" -H "ph-auth-token: $T" https://192.168.100.226/rest/version   # 200
+curl -s  -o /dev/null -w "strict check:  %{http_code}\n" -H "ph-auth-token: $T" https://192.168.100.226/rest/version   # 000
+unset T</code></pre>
+<p>Token and IP were fine; Splunk simply did not trust SOAR's self-signed certificate. Rather than switch verification off, give the app SOAR's certificate chain. SOAR's default certificate already lists its IP address as a subject alternative name, so trusting it is enough:</p>
+<pre class="code"><code>openssl s_client -connect 192.168.100.226:443 -showcerts &lt;/dev/null 2&gt;/dev/null \
+  | awk '/BEGIN CERTIFICATE/,/END CERTIFICATE/' &gt; /tmp/soar-chain.pem
+openssl x509 -in /tmp/soar-chain.pem -noout -subject -issuer -ext subjectAltName   # IP:192.168.100.226 must be listed
+sudo -u splunk mkdir -p /opt/splunk/etc/apps/phantom/local
+sudo install -o splunk -g splunk -m 644 /tmp/soar-chain.pem /opt/splunk/etc/apps/phantom/local/cert_bundle.pem
+sudo -u splunk curl -s --cacert /opt/splunk/etc/apps/phantom/local/cert_bundle.pem \
+  -o /dev/null -w "%{http_code}\n" https://192.168.100.226/rest/version          # 401 = TLS trusted</code></pre>
+<p>Run the last test as the <code>splunk</code> user: as an ordinary account it returns <code>000</code> only because the file is unreadable, which looks exactly like a certificate failure. If <code>cert_bundle.pem</code> already exists, append to it instead of replacing it.</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-02-export-server.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-02-export-server.png" alt="SOAR Server Configuration page in the Splunk App for SOAR Export showing HTTPS certificate verification is enabled and server soar-lab at https://192.168.100.226 with user splunk_export; the token column is blurred." loading="lazy"></a><figcaption>Connected with <strong>certificate verification enabled</strong>, authenticating as <code>splunk_export</code>.</figcaption></figure>
+
+<h2 id="alert">5. The detection and the Send to SOAR action</h2>
+<p>The demo attack is SQL injection against DVWA. DVWA's SQL injection form uses GET, so the payload lands in the web access log; its command-injection form uses POST, so that payload never reaches <code>access_combined</code> at all.</p>
+<pre class="code"><code>earliest=-6m@m latest=-1m@m index=web sourcetype=access_combined
+| eval decoded=urldecode(uri)
+| where match(decoded, "(?i)(union\s+select|'\s*or\s*'?1'?\s*=\s*'?1|information_schema|sleep\()")
+| stats count min(_time) as first_seen max(_time) as last_seen values(decoded) as payloads by clientip host
+| rename clientip as sourceAddress, host as destinationHostName
+| eval first_seen=strftime(first_seen,"%F %T"), last_seen=strftime(last_seen,"%F %T"), attack_type="SQL Injection"</code></pre>
+<p>The <code>rename</code> is the important line. <code>sourceAddress</code> and <code>destinationHostName</code> are standard CEF field names, so SOAR recognises them as an IP address and a host name and offers them to any action that accepts those types.</p>
+<p>Save it as a scheduled alert: cron <code>*/5 * * * *</code>, trigger when results &gt; 0, <strong>for each result</strong>, throttled on <code>sourceAddress</code> for 15 minutes. Then add the <strong>Send to SOAR</strong> trigger action:</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-03-send-to-soar-action.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-03-send-to-soar-action.png" alt="Send to SOAR alert action settings: SOAR instance soar-lab, sensitivity TLP Amber, severity soar-lab High, label splunk, container name from Search Name, grouping enabled and worker set local." loading="lazy"></a><figcaption>Severity values come from SOAR (hence the Observer role). Set <strong>Worker Set</strong> to <code>local</code> when you do not use an adaptive response relay.</figcaption></figure>
+<p>One limitation to check for your version: Splunk's notes for the Export app have stated that Send to SOAR does not support the finding-based detections introduced in Enterprise Security 8. Classic scheduled searches, like this one, work.</p>
+
+<h2 id="event">6. The event arrives</h2>
+<p>After the next DVWA attack and the following five-minute schedule, an event appears in SOAR with the alert's name, label, severity and TLP:</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-04-event-arrived.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-04-event-arrived.png" alt="SOAR Events list showing event 1, SOAR Demo - SQL Injection against DVWA, label splunk, status New, severity High, TLP Amber, 2 artifacts." loading="lazy"></a><figcaption>Splunk alert → SOAR event, with no code written so far.</figcaption></figure>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-05-artifact-fields.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-05-artifact-fields.png" alt="Expanded SOAR artifact showing fields from Splunk: _originating_search link, attack_type, count, destinationHostName dvwa with a context menu, first_seen, last_seen, payloads, sid and sourceAddress 192.168.100.236 with a context menu." loading="lazy"></a><figcaption>Every result column becomes an artifact field. The ▾ menus on <code>sourceAddress</code> and <code>destinationHostName</code> show SOAR typed them; <code>_originating_search</code> links back to the exact Splunk job.</figcaption></figure>
+<p>Two details worth knowing. A multivalue field such as <code>payloads</code> arrives with only its first value under the default multivalue setting. And the event holds two artifacts, one per alert result; that will matter in the playbook.</p>
+
+<h2 id="connector">7. SOAR → Splunk: the Splunk connector</h2>
+<p>The playbook must search Splunk, so it needs its own least-privilege identity on the Splunk side:</p>
+<ol>
+<li><strong>Settings → Roles</strong>: role <code>soar_search</code>, inheriting <code>user</code>, allowed to search index <code>web</code> only.</li>
+<li><strong>Settings → Users</strong>: <code>svc_soar</code> with that role alone.</li>
+<li><strong>Settings → Tokens</strong>: a token for <code>svc_soar</code> with an expiry date.</li>
+</ol>
+<p>Verify the token from the SOAR server before touching the SOAR UI; it separates Splunk-side problems from SOAR-side ones:</p>
+<pre class="code"><code>read -rsp "svc_soar token: " T; echo
+curl -sk -o /dev/null -w "server/info: %{http_code}\n" -H "Authorization: Bearer $T" \
+  "https://192.168.100.223:8089/services/server/info?output_mode=json"                         # 200
+curl -sk -o /dev/null -w "search: %{http_code}\n" -H "Authorization: Bearer $T" -d exec_mode=oneshot \
+  -d search="search index=web | head 1" https://192.168.100.223:8089/services/search/jobs       # 200
+unset T</code></pre>
+<p>In SOAR, install the <strong>Splunk</strong> app, configure an asset (server, port 8089, the API token, polling off) and run <strong>Test Connectivity</strong>. Set <strong>Splunk Server Timezone</strong> to the search head's actual time zone so time conversions in queries are right.</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-06-splunk-asset-test.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-06-splunk-asset-test.png" alt="SOAR Test Connectivity dialog: App Splunk started successfully on asset splunk-lab, using token-based authentication, detected Splunk server version 10.6.1.1, connectivity test passed." loading="lazy"></a><figcaption>Token authentication from SOAR to Splunk.</figcaption></figure>
+<div class="callout warning"><strong>Lab shortcut, stated plainly</strong><p><em>Verify Server Certificate</em> is off on this asset: Splunk's management port still uses its default certificate, which does not name the server's IP. In production, give splunkd a certificate whose subject alternative names include the address SOAR uses, and import its CA into SOAR's certificate store with <code>import_cert.py</code>.</p></div>
+<p><strong>If Test Connectivity spins forever</strong> and the curl tests pass, look at SOAR's own health. Here, <code>supervisord.log</code> showed <code>websocket_server</code> exiting every second and the default worker was not running, because the installer directory had been deleted while SOAR was running from it. A restart from the <code>phantom</code> home directory fixed it; the <a href="/articles/splunk-soar-installation-oracle-linux-9.html#install">install guide</a> now includes that step.</p>
+
+<h2 id="playbook">8. The playbook</h2>
+<p>Create an automation playbook <code>splunk_sqli_triage</code> that operates on label <code>splunk</code>:</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-07-playbook.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-07-playbook.png" alt="SOAR visual playbook editor: Start, format 1, run query, format 3, add note, prompt 1, a decision with two conditions, a Yes branch utility block (add comment, set status, set severity), a No branch utility block (add comment, set status), and End." loading="lazy"></a><figcaption>Investigate, document, ask, then act on the answer.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Block</th><th>Configuration</th></tr></thead><tbody>
+<tr><td><code>format_1</code></td><td>Template below; <code>{0}</code> = <code>artifact:*.cef.sourceAddress</code></td></tr>
+<tr><td><code>run_query_1</code></td><td>Splunk → <em>run query</em>, asset <code>splunk-lab</code>, command <code>search</code>, query <code>format_1:formatted_data</code></td></tr>
+<tr><td><code>format_3</code></td><td><code>Attacker {0} hit {1}: {2} requests in 24h, {3} distinct URLs, status codes {4}.</code> from <code>run_query_1:action_result.data.*.clientip</code>, <code>.host</code>, <code>.count</code>, <code>.distinct_urls</code>, <code>.status_codes</code></td></tr>
+<tr><td><code>add_note</code></td><td>Utility → <em>APIs</em> → add note, content <code>format_3:formatted_data</code></td></tr>
+<tr><td><code>prompt_1</code></td><td>To the analyst, Yes/No, 30-minute expiry; message built from the query result's <code>clientip</code> and <code>host</code></td></tr>
+<tr><td><code>decision</code></td><td><code>prompt_1:action_result.summary.responses.0 == Yes</code></td></tr>
+<tr><td>Yes branch</td><td>set severity <code>high</code>, set status <code>open</code>, comment "Containment approved by analyst"</td></tr>
+<tr><td>No branch</td><td>comment "Analyst marked as benign test", set status <code>closed</code></td></tr>
+</tbody></table></div>
+<pre class="code"><code>index=web sourcetype=access_combined clientip IN ({0}) earliest=-24h
+| stats count values(status) as status_codes dc(uri) as distinct_urls by clientip host</code></pre>
+<p>Test it with <strong>Data preview → event → Save and run</strong> before activating it. Both answers to the prompt need one test each.</p>
+
+<h2 id="debugging">9. What broke while building it</h2>
+<p>The playbook took four runs. Each failure taught something the editor does not tell you:</p>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>Log evidence</th><th>Cause and fix</th></tr></thead><tbody>
+<tr><td>1</td><td><code>get_block_result() called for key format_query__as_list…</code> then <code>JSONDecodeError</code></td><td>The query pointed at a block name that did not exist. Blocks are named by SOAR (<code>format_1</code>), so pick data paths with the <code>&gt;</code> picker instead of typing names.</td></tr>
+<tr><td>2</td><td><code>format_1__as_list:formatted_data</code> saved <strong>2 bytes</strong>; <code>"run query" requires the following parameters: query</code></td><td><code>formatted_data.*</code> (the list form) stays empty unless the template marks a repeating section. Use <code>formatted_data</code>, the single string.</td></tr>
+<tr><td>3</td><td>Prompt read <code>192.168.100.236, 192.168.100.236 against dvwa, dvwa</code></td><td>Two artifacts, so SOAR joined both values with <code>", "</code>. That joined form is valid inside SPL's <code>IN ( )</code>, and <code>stats … by clientip host</code> returns each attacker once, so later blocks read the de-duplicated values from Splunk's result.</td></tr>
+<tr><td>4</td><td><code>run_query_1 Status: success</code>, <code>'No' == 'Yes' =&gt; False</code></td><td>Clean run, Else branch verified. Two licensed actions per run: one query and one prompt.</td></tr>
+</tbody></table></div>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-08-prompt-first-run.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-08-prompt-first-run.png" alt="SOAR Respond to Prompt dialog from an early run: the message repeats the IP and host twice because two artifact values were joined." loading="lazy"></a><figcaption>Run 3: the duplicated values that led to the <code>IN ( )</code> and <code>stats</code> fix.</figcaption></figure>
+<p>Two smaller editor behaviours: dynamic result columns such as <code>count</code> do not appear in the data-path picker until the action has run once (type the path, or run it and tick <em>Show sample data</em>), and picking a parameter appends its placeholder to the end of the template, so check templates for stray <code>{0}{1}</code>.</p>
+
+<h2 id="live">10. The live run</h2>
+<p>With the playbook active, a new attack produced event #2 and the whole chain ran without anyone opening a console: search, note, prompt, and after "Yes", status <em>Open</em> and the comment, all recorded in the event's activity.</p>
+<figure class="figure"><a href="/assets/images/splunk-soar/integration/soar-int-09-live-run.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/integration/soar-int-09-live-run.png" alt="SOAR investigation view of event 2: label splunk, High, TLP Amber, status Open; recent activity shows automation ran splunk_sqli_triage with run_query_1 and prompt_1 successful, Added Note, Containment approved by analyst and Event status updated to open; the run query widget shows the Splunk query that was executed." loading="lazy"></a><figcaption>Detection in Splunk, investigation by SOAR, decision by a human, every step on the record.</figcaption></figure>
+
+<h2 id="production">11. Before production</h2>
+<ul>
+<li><strong>Certificates both ways:</strong> keep verification on from Splunk to SOAR and turn it on from SOAR to Splunk with properly named certificates.</li>
+<li><strong>Tokens:</strong> one per integration, scoped to the minimum (the <code>soar_search</code> role sees one index), with expiry dates and a rotation owner.</li>
+<li><strong>Licensing:</strong> the Community Edition allows 100 actions a day. Size playbooks by actions per event and consider a paid license (which also enables ES 8 pairing) before automating at volume.</li>
+<li><strong>Noise:</strong> throttle alerts per entity so one attacker means one event, not one per schedule run.</li>
+<li><strong>Real containment:</strong> the "Yes" branch here only records the decision. The next step is a firewall or EDR connector that blocks the address, still behind the same prompt.</li>
+</ul>
+
+<h2 id="references">12. Official references</h2>
+<ul>
+<li><a href="https://splunkbase.splunk.com/app/3411/" target="_blank" rel="noopener noreferrer">Splunk App for SOAR Export on Splunkbase</a></li>
+<li><a href="https://help.splunk.com/en/splunk-soar/splunk-app-for-soar-export/8.9.0/install-or-upgrade-the-splunk-app-for-soar-export-on-splunk-enterprise/check-prerequisites-for-splunk-app-for-soar-export-on-splunk-enterprise" target="_blank" rel="noopener noreferrer">Splunk App for SOAR Export: prerequisites and compatibility</a></li>
+<li><a href="https://help.splunk.com/en/splunk-soar/splunk-app-for-soar-export/8.8.0/set-up-integration-between-the-splunk-platform-and-splunk-soar/provide-a-valid-ssl-certificate-for-the-connection-between-splunk-soar-and-splunk-enterprise" target="_blank" rel="noopener noreferrer">Provide a valid SSL certificate between Splunk SOAR and Splunk Enterprise</a></li>
+<li><a href="https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.8/configuration-and-settings/pair-splunk-enterprise-security-with-splunk-soar" target="_blank" rel="noopener noreferrer">Pair Splunk Enterprise Security 8.8 with Splunk SOAR (licensing requirements)</a></li>
+</ul>
+<p class="note">Version numbers, menu names and license terms change between releases; check them against the documentation for the versions you run. This is a lab build against a deliberately vulnerable test application.</p>
+
+<div class="contact-hook">
+<span class="hook-kicker">Discuss SOAR engineering</span>
+<p class="hook-title">Connecting a SIEM to SOAR?</p>
+<p>Connect to discuss Splunk SOAR, QRadar SOAR and n8n playbook design, SIEM-to-SOAR integration and human-in-the-loop automation.</p>
+<div class="contact-links">
+<a href="mailto:as.ga2019@gmail.com?subject=Splunk%20Detection%20Engineering"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm10 8.2L21.2 6H2.8L12 12.2Zm0 2.4L2 8v10h20V8l-10 6.6Z"/></svg>Email me ↗</a>
+<a href="https://www.linkedin.com/in/1elrawy/" target="_blank" rel="noopener noreferrer"><svg class="contact-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.44-2.13 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z"/></svg>LinkedIn ↗</a>
+</div>
+</div>
+</article>
+</div>
+<footer class="footer"><div class="wrap footerinner"><span>© 2027 Ashraf Gamal · All rights reserved.</span><a href="/articles.html">Back to the article library ↑</a></div><span class="site-visits" id="site-visits" aria-label="Total site visits"><span class="site-visits-label">SITE VISITS</span><span class="site-visits-widget" id="site-visits-widget" aria-live="polite"><span id="site-visits-counter" class="site-visits-number">—</span></span></span>
+<small class="footer-credit">Analytics powered by <a href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">GoatCounter</a></small></footer>
+<script src="/assets/js/terminal-design.v2.js?v=b4ab5178cb38"></script>
+</body>
+</html>
