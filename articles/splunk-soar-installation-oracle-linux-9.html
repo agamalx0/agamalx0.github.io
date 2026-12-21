@@ -139,9 +139,14 @@ cd /tmp/soar/splunk-soar
 # if SSH drops: su - phantom; tmux attach -t soar</code></pre>
 <p>The installer works through a long list of named stages: database, services, bundled apps and search indexes. Allow 30–60 minutes. It ends with:</p>
 <figure class="figure"><a href="/assets/images/splunk-soar/install/soar-02-install-complete.png" target="_blank" rel="noopener noreferrer"><img src="/assets/images/splunk-soar/install/soar-02-install-complete.png" alt="End of the soar-install output running as the phantom user in tmux, finishing with Completed install of Splunk SOAR 8.8.0.282." loading="lazy"></a><figcaption><code>Completed install of Splunk SOAR 8.8.0.282!</code>, run as <code>phantom</code>, not root.</figcaption></figure>
-<p>When it is done, remove the extracted installer (about 2 GB) and take a second snapshot, for example <code>SOAR-8.8-fresh-install</code>.</p>
+<p>When it is done, remove the extracted installer (about 2 GB), then <strong>restart SOAR once from the service account's home directory</strong>, and take a second snapshot, for example <code>SOAR-8.8-fresh-install</code>.</p>
 <pre class="code"><code>exit; exit                       # leave tmux and the phantom shell
-sudo rm -rf /tmp/soar</code></pre>
+sudo rm -rf /tmp/soar
+sudo su - phantom                # starts in /home/phantom
+/opt/soar/bin/stop_phantom.sh
+/opt/soar/bin/start_phantom.sh
+exit</code></pre>
+<div class="callout warning"><strong>Why the restart matters</strong><p>The installer starts SOAR's process supervisor from the directory you ran it in. Delete that directory without a restart and every service the supervisor launches later inherits a working directory that no longer exists. In this install the web socket service crash-looped and the action worker never started, so the first app <em>Test Connectivity</em> hung forever. One restart from a valid directory fixes it.</p></div>
 
 <h2 id="verify">7. Verify the services</h2>
 <pre class="code"><code>sudo firewall-cmd --list-all            # ports above plus forward-ports 443 -&gt; 8443
@@ -182,6 +187,10 @@ cat /etc/resolv.conf</code></pre>
 <p><strong>Cause:</strong> the VM boots with UEFI firmware and the manual partition layout has no EFI System Partition. Add <code>/boot/efi</code>, 600 MiB, as a <em>standard partition</em> with the <em>EFI System Partition</em> file system. Shrink <code>/</code> slightly first if the disk is fully allocated.</p>
 <h3>Oracle Linux 9 is missing from the hypervisor's guest OS list</h3>
 <p>Older hypervisors such as VMware ESXi 6.7 only list Oracle Linux and RHEL up to version 8. Choose <strong>Oracle Linux 8 (64-bit)</strong> as the guest profile; Oracle Linux 9 runs normally under it with VMXNET3, PVSCSI and <code>open-vm-tools</code>. EL9 also needs an x86-64-v2 capable CPU; if the installer kernel panics right after boot, the host CPU is too old and Oracle Linux 8.10 is the fallback.</p>
+<h3>Test Connectivity hangs, and logs grow by megabytes per hour</h3>
+<p><strong>Symptoms:</strong> an app's <em>Test Connectivity</em> spins without finishing; <code>supervisord.log</code> repeats <code>exited: websocket_server (exit status 1; not expected)</code>; <code>websocket-stderr.log</code> shows <code>getcwd: cannot access parent directories</code>. <strong>Cause:</strong> the installer directory was deleted while SOAR was still running from it. <strong>Fix:</strong> restart SOAR as <code>phantom</code> from its home directory (section 6).</p>
+<pre class="code"><code>tail -5 /opt/soar/var/log/phantom/supervisord.log      # look for repeating "exited:" lines
+ps -ef | grep -E "celery|websocket" | grep -v grep      # workers should be running</code></pre>
 <h3>Prepare step picked "root" as the SOAR user</h3>
 <p>See the pitfall in section 5: re-run <code>soar-prepare-system</code> with <code>--splunk-soar-user phantom</code>.</p>
 
