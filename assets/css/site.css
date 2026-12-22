@@ -520,3 +520,29 @@ html{scroll-padding-top:var(--header-offset,100px)}
 .chip-logo.ink{filter:invert(1)}
 /* Homepage: six latest notes as two full rows of three */
 @media(min-width:901px){.home .notes-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ---- December 2026 fixes ---- */
+:root{--font-text:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* 1. Code blocks: inner padding back, and long lines scroll instead of being clipped */
+.article-page .content .code-block .code,.article-page .content .code-block pre{padding:15px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* 2. Tables: never split an IP address or version number; a wide table scrolls in its wrapper */
+.article-page .content th,.article-page .content td{overflow-wrap:normal;word-break:normal}
+/* 5. Running text in articles and note summaries in a reading font; code, commands and labels stay mono */
+.article-page .content{font-family:var(--font-text);font-size:17px}
+.site-article-hero .lede{font-family:var(--font-text);font-size:17px}
+.note-card p{font-family:var(--font-text)}
+.article-page .content .code-toolbar,.article-page .content .code-copy,.article-page .content kbd,.article-page .content samp{font-family:var(--font-body)}
+/* 7. Role line above the hero headline */
+.hero-title .hero-role{margin:0 0 24px;font:500 12px/1.4 var(--font-body);letter-spacing:.2em;color:#8D96A8;-webkit-text-fill-color:#8D96A8}
+.hero-title{margin-top:0}
+/* 4. Phones: name and Connect on one row, links on one row below (no third row) */
+@media(max-width:700px){
+  .site-nav,.article-page .site-nav{position:relative;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 0 6px;min-height:0}
+  .site-brand,.article-page .site-brand{line-height:44px;padding-right:110px}
+  .site-nav nav,.article-page .site-nav nav{flex-wrap:nowrap;width:100%;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .site-nav nav::-webkit-scrollbar{display:none}
+  .site-nav nav a,.article-page .site-nav nav a{flex:none;padding:8px 7px}
+  .site-nav nav .nav-cta,.article-page .site-nav nav .nav-cta{position:absolute;top:10px;right:0;margin:0;padding:8px 16px}
+  .site-article-hero .lede{font-size:16px}
+  .article-page .content{font-size:16.5px}
+}

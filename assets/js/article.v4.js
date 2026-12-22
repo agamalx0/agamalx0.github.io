@@ -93,6 +93,7 @@
       details.append(summary, nav);
       toc.replaceChildren(details);
     }
+    if (window.matchMedia && matchMedia('(max-width: 900px)').matches) details.open = false;
     const nav = details.querySelector('nav') || details.appendChild(document.createElement('nav'));
     nav.className = 'article-toc-nav';
     nav.setAttribute('aria-label', 'Table of contents');
